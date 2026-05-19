@@ -1704,12 +1704,13 @@ def api_estoque_editar(touro_id):
     fields = []
     params = []
     allowed = ['brinco', 'data_nasc', 'pai', 'avo_paterno', 'avo_materno',
-               'idesm', 'iciagen', 'rmat', 'ifrig', 'peso', 'data_pesagem', 'obs']
+               'idesm', 'iciagen', 'rmat', 'ifrig', 'peso', 'data_pesagem',
+               'obs', 'preco']
     for f in allowed:
         if f in data:
             fields.append(f"{f}=?")
             val = data[f]
-            if f in ('idesm', 'iciagen', 'rmat', 'ifrig', 'peso'):
+            if f in ('idesm', 'iciagen', 'rmat', 'ifrig', 'peso', 'preco'):
                 val = safe_float(val)
             elif val == '':
                 val = None
