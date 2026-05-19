@@ -16,7 +16,7 @@
             <input type="text" id="catalogoUrl" readonly
                    style="flex:1;min-width:240px;padding:8px 12px;border:1px solid var(--gray20);border-radius:6px;font-family:'DM Mono',monospace;font-size:12px">
             <button class="btn btn-black btn-sm" onclick="copiarCatalogo()">Copiar</button>
-            <button class="btn btn-outline btn-sm" onclick="regenerarCatalogo()">Gerar novo link</button>
+            {% if is_master %}<button class="btn btn-outline btn-sm" onclick="regenerarCatalogo()">Gerar novo link</button>{% endif %}
         </div>
     </div>
 </div>

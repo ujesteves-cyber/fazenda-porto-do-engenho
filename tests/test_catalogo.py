@@ -126,6 +126,9 @@ def test_catalogo_regenerar_muda_token(client):
     assert r.status_code == 200
     assert r.json["token"] != t1
     assert client.get("/api/catalogo/config").json["token"] == r.json["token"]
+    # o link antigo deve parar de funcionar
+    assert client.get(f"/c/{t1}").status_code == 404
+    assert client.get(f"/c/{t1}/dados").status_code == 404
 
 
 def _token(client):

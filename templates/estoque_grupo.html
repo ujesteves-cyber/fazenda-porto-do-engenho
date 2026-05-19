@@ -180,7 +180,7 @@ function renderTouros() {
             <td class="mono">${formatNum(t.idesm)}</td>
             <td class="mono">${formatNum(t.rmat)}</td>
             <td class="mono">${formatNum(t.ifrig)}</td>
-            <td class="mono" style="font-size:12px">${t.preco ? 'R$ ' + Number(t.preco).toLocaleString('pt-BR') : '<span style="color:var(--gray40)">—</span>'}</td>
+            <td class="mono" style="font-size:12px">${t.preco ? 'R$ ' + Number(t.preco).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}) : '<span style="color:var(--gray40)">—</span>'}</td>
             <td>${status}</td>
             <td>${valor}</td>
             <td style="white-space:nowrap">${acoes}</td>

@@ -139,6 +139,9 @@
                 <div class="card-icia">ICIAGen <strong>${num(t.iciagen)}</strong></div>
                 <div class="card-row"><span>IDESM</span><span>${num(t.idesm)}</span></div>
                 <div class="card-row"><span>RMAT</span><span>${num(t.rmat)}</span></div>
+                <div class="card-row"><span>IFRIG</span><span>${num(t.ifrig)}</span></div>
+                <div class="card-row"><span>Nascimento</span><span>${esc(t.data_nasc||'-')}</span></div>
+                <div class="card-row"><span>Pai</span><span>${esc(t.pai||'-')}</span></div>
                 <div class="card-row"><span>Peso</span><span>${t.peso?num(t.peso,0)+' kg':'-'}</span></div>
                 <div class="card-preco ${temPreco?'':'consulta'}">${temPreco?moeda(t.preco):'Preço sob consulta'}</div>
                 <div class="card-btns">
@@ -219,6 +222,18 @@
                 let msg = 'Erro ao gerar o orçamento';
                 try { msg = (await resp.json()).erro || msg; } catch (e) {}
                 alert(msg);
+                try {
+                    const fresh = await fetch(`/c/${TOKEN}/dados`);
+                    if (fresh.ok) {
+                        touros = (await fresh.json()).touros;
+                        for (const id of [...sel]) {
+                            if (!touros.find(t => t.id === id)) sel.delete(id);
+                        }
+                        renderFiltros();
+                        renderGrid();
+                        renderCart();
+                    }
+                } catch (e) {}
                 return;
             }
             const blob = await resp.blob();
