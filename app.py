@@ -1545,6 +1545,7 @@ def api_catalogo_config():
         'token': cfg['token'],
         'titulo': cfg['titulo'],
         'ativo': bool(cfg['ativo']),
+        'valor_arroba': cfg['valor_arroba'],
         'url': request.host_url.rstrip('/') + '/c/' + cfg['token'],
         'updated_at': cfg['updated_at'],
     })
@@ -1563,6 +1564,9 @@ def api_catalogo_config_salvar():
     if 'ativo' in data:
         fields.append('ativo=?')
         params.append(1 if data['ativo'] else 0)
+    if 'valor_arroba' in data:
+        fields.append('valor_arroba=?')
+        params.append(safe_float(data['valor_arroba']))
     if not fields:
         return jsonify({'erro': 'Nenhum campo para atualizar'}), 400
     fields.append('updated_at=CURRENT_TIMESTAMP')

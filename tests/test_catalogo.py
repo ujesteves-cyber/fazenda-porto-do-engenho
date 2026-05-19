@@ -267,3 +267,10 @@ def test_catalogo_config_tem_coluna_valor_arroba(client):
         cols = [r[1] for r in
                 db.execute("PRAGMA table_info(catalogo_config)").fetchall()]
         assert 'valor_arroba' in cols
+
+
+def test_catalogo_config_salva_e_devolve_valor_arroba(client):
+    r = client.post("/api/catalogo/config", json={"valor_arroba": "325.50"})
+    assert r.status_code == 200
+    cfg = client.get("/api/catalogo/config").json
+    assert cfg["valor_arroba"] == 325.50
