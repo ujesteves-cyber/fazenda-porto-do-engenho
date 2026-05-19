@@ -1583,6 +1583,39 @@ def api_catalogo_regenerar():
     })
 
 
+def _catalogo_valido(token):
+    """Retorna a config do catálogo se o token bate e o catálogo está
+    ativo; senão None."""
+    if not token:
+        return None
+    db = get_db()
+    return db.execute(
+        "SELECT * FROM catalogo_config WHERE token=? AND ativo=1", (token,)
+    ).fetchone()
+
+
+@app.route('/c/<token>/dados')
+def catalogo_publico_dados(token):
+    cfg = _catalogo_valido(token)
+    if not cfg:
+        return jsonify({'erro': 'Catálogo não disponível'}), 404
+    db = get_db()
+    rows = db.execute("""
+        SELECT et.id, et.brinco, et.data_nasc, et.pai, et.avo_paterno,
+               et.avo_materno, et.idesm, et.iciagen, et.rmat, et.ifrig,
+               et.peso, et.data_pesagem, et.preco,
+               COALESCE(eg.nome, 'Sem safra') AS grupo
+        FROM estoque_touros et
+        LEFT JOIN estoque_grupos eg ON eg.id = et.grupo_id
+        WHERE et.vendido = 0
+        ORDER BY eg.nome, et.iciagen IS NULL, et.iciagen DESC
+    """).fetchall()
+    return jsonify({
+        'titulo': cfg['titulo'],
+        'touros': [dict(r) for r in rows],
+    })
+
+
 @app.route('/api/estoque/grupos')
 @api_login_required
 def api_estoque_grupos():

@@ -126,3 +126,28 @@ def test_catalogo_regenerar_muda_token(client):
     assert r.status_code == 200
     assert r.json["token"] != t1
     assert client.get("/api/catalogo/config").json["token"] == r.json["token"]
+
+
+def _token(client):
+    return client.get("/api/catalogo/config").json["token"]
+
+
+def test_catalogo_dados_token_invalido_404(client):
+    assert client.get("/c/tokenfalso/dados").status_code == 404
+
+
+def test_catalogo_dados_so_disponiveis(client):
+    token = _token(client)
+    _insert_touro(client, brinco="DISP", vendido=0, preco=10000)
+    _insert_touro(client, brinco="VEND", vendido=1, preco=9000)
+    r = client.get(f"/c/{token}/dados")
+    assert r.status_code == 200
+    brincos = [t["brinco"] for t in r.json["touros"]]
+    assert "DISP" in brincos
+    assert "VEND" not in brincos
+
+
+def test_catalogo_dados_inativo_404(client):
+    token = _token(client)
+    client.post("/api/catalogo/config", json={"ativo": False})
+    assert client.get(f"/c/{token}/dados").status_code == 404
