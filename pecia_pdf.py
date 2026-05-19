@@ -1,6 +1,7 @@
 """Geração de relatórios PDF para o PecIA usando ReportLab."""
 import os
 from datetime import datetime
+from io import BytesIO
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -19,6 +20,17 @@ def _fmt(v, n=2):
         return '-'
     try:
         return f'{float(v):.{n}f}'
+    except (TypeError, ValueError):
+        return str(v)
+
+
+def _fmt_money(v):
+    """Formata um número como Real brasileiro: 12500.5 -> 'R$ 12.500,50'."""
+    if v is None:
+        return '-'
+    try:
+        s = f'{float(v):,.2f}'
+        return 'R$ ' + s.replace(',', '#').replace('.', ',').replace('#', '.')
     except (TypeError, ValueError):
         return str(v)
 
@@ -668,3 +680,76 @@ def gerar_pdf_panorama_rebanho(db, reports_dir, logo_path):
         'total_itens': kpis['total_matrizes'] or 0,
         'tipo': 'panorama_rebanho',
     }
+
+
+def gerar_pdf_orcamento_touros(db, logo_path, bull_ids, cliente_nome=None):
+    """Gera o PDF de proposta comercial em memória.
+
+    Retorna (BytesIO, None) em sucesso ou (None, mensagem_de_erro) em falha.
+    """
+    if not bull_ids:
+        return None, 'Nenhum touro selecionado'
+
+    placeholders = ','.join('?' * len(bull_ids))
+    rows = db.execute(f"""
+        SELECT id, brinco, data_nasc, pai, iciagen, idesm, rmat,
+               peso, preco, vendido
+        FROM estoque_touros
+        WHERE id IN ({placeholders})
+    """, list(bull_ids)).fetchall()
+    by_id = {r['id']: r for r in rows}
+
+    selecionados = []
+    for bid in bull_ids:
+        r = by_id.get(bid)
+        if r is None:
+            return None, f'Touro {bid} não encontrado'
+        if r['vendido']:
+            return None, f'Touro {r["brinco"]} já foi vendido'
+        if r['preco'] is None:
+            return None, f'Touro {r["brinco"]} está sem preço'
+        selecionados.append(r)
+
+    buffer = BytesIO()
+    doc = _build_doc(buffer, landscape(A4))
+    title_style, sub_style = _styles()
+    story = [Paragraph('Proposta Comercial — Touros', title_style)]
+    if cliente_nome:
+        story.append(Paragraph(f'Cliente: {cliente_nome}', sub_style))
+    else:
+        story.append(Paragraph('Seleção de touros para aquisição.', sub_style))
+
+    header = ['#', 'Brinco', 'Nascimento', 'Pai', 'ICIAGen',
+              'IDESM', 'RMAT', 'Peso (kg)', 'Preço']
+    data = [header]
+    total = 0.0
+    for i, r in enumerate(selecionados, 1):
+        total += r['preco'] or 0
+        data.append([
+            str(i), r['brinco'] or '-', r['data_nasc'] or '-',
+            (r['pai'] or '-')[:20],
+            _fmt(r['iciagen']), _fmt(r['idesm']), _fmt(r['rmat']),
+            _fmt(r['peso'], 1), _fmt_money(r['preco']),
+        ])
+    data.append(['', '', '', '', '', '', '', 'TOTAL', _fmt_money(total)])
+
+    col_widths = [1.0 * cm, 3.0 * cm, 2.4 * cm, 4.5 * cm,
+                  2.2 * cm, 2.2 * cm, 2.2 * cm, 2.4 * cm, 3.0 * cm]
+    t = Table(data, colWidths=col_widths, repeatRows=1)
+    style = _table_style()
+    linha_total = len(data) - 1
+    style.add('BACKGROUND', (0, linha_total), (-1, linha_total), BRAND_BORDO)
+    style.add('TEXTCOLOR', (0, linha_total), (-1, linha_total), colors.white)
+    style.add('FONTNAME', (0, linha_total), (-1, linha_total), 'Helvetica-Bold')
+    style.add('FONTSIZE', (0, linha_total), (-1, linha_total), 9)
+    t.setStyle(style)
+    story.append(t)
+    story.append(Paragraph(
+        'Proposta sujeita a confirmação de disponibilidade. '
+        'Valores válidos na data de emissão.', sub_style
+    ))
+
+    chrome = _draw_chrome(logo_path)
+    doc.build(story, onFirstPage=chrome, onLaterPages=chrome)
+    buffer.seek(0)
+    return buffer, None

@@ -151,3 +151,37 @@ def test_catalogo_dados_inativo_404(client):
     token = _token(client)
     client.post("/api/catalogo/config", json={"ativo": False})
     assert client.get(f"/c/{token}/dados").status_code == 404
+
+
+def test_orcamento_pdf_gera_bytes(client):
+    _insert_touro(client, brinco="A1", preco=10000, vendido=0)
+    _insert_touro(client, brinco="A2", preco=5000, vendido=0)
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        from pecia_pdf import gerar_pdf_orcamento_touros
+        logo = os.path.join(flask_app_module.app.root_path, 'static', 'logo.jpg')
+        buf, erro = gerar_pdf_orcamento_touros(db, logo, [1, 2], 'Fulano')
+        assert erro is None
+        assert buf.getvalue()[:4] == b'%PDF'
+
+
+def test_orcamento_pdf_rejeita_vendido(client):
+    _insert_touro(client, brinco="V1", preco=10000, vendido=1)
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        from pecia_pdf import gerar_pdf_orcamento_touros
+        logo = os.path.join(flask_app_module.app.root_path, 'static', 'logo.jpg')
+        buf, erro = gerar_pdf_orcamento_touros(db, logo, [1], None)
+        assert buf is None
+        assert 'vendido' in erro.lower()
+
+
+def test_orcamento_pdf_rejeita_sem_preco(client):
+    _insert_touro(client, brinco="SP", preco=None, vendido=0)
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        from pecia_pdf import gerar_pdf_orcamento_touros
+        logo = os.path.join(flask_app_module.app.root_path, 'static', 'logo.jpg')
+        buf, erro = gerar_pdf_orcamento_touros(db, logo, [1], None)
+        assert buf is None
+        assert 'preço' in erro.lower() or 'preco' in erro.lower()
