@@ -283,5 +283,6 @@ CREATE TABLE IF NOT EXISTS catalogo_config (
     token       TEXT NOT NULL,
     titulo      TEXT DEFAULT 'Catálogo de Touros',
     ativo       INTEGER DEFAULT 1,
+    valor_arroba REAL,
     updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 );

@@ -259,3 +259,11 @@ def test_catalogo_pagina_valida_200(client):
 def test_catalogo_pagina_invalida_404(client):
     r = client.get("/c/tokenfalso")
     assert r.status_code == 404
+
+
+def test_catalogo_config_tem_coluna_valor_arroba(client):
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        cols = [r[1] for r in
+                db.execute("PRAGMA table_info(catalogo_config)").fetchall()]
+        assert 'valor_arroba' in cols
