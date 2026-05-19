@@ -96,14 +96,11 @@ def test_catalogo_config_helper_cria_e_reusa(client):
         assert c1["token"] == c2["token"]  # idempotente
 
 
-def test_estoque_editar_aceita_preco(client):
-    _insert_touro(client, brinco="A12", preco=None)
+def test_estoque_editar_nao_aceita_mais_preco(client):
+    # preco deixou de ser editável — a fórmula governa o preço.
+    _insert_touro(client, brinco="A12")
     r = client.put("/api/estoque/1", json={"preco": "12500.50"})
-    assert r.status_code == 200
-    with client.application.app_context():
-        db = flask_app_module.get_db()
-        row = db.execute("SELECT preco FROM estoque_touros WHERE id=1").fetchone()
-        assert row["preco"] == 12500.50
+    assert r.status_code == 400
 
 
 def test_catalogo_config_endpoint_retorna_token_url(client):
