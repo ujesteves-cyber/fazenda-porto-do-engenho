@@ -1530,6 +1530,59 @@ def _catalogo_config(db):
     return row
 
 
+@app.route('/api/catalogo/config')
+@api_login_required
+def api_catalogo_config():
+    db = get_db()
+    cfg = _catalogo_config(db)
+    return jsonify({
+        'token': cfg['token'],
+        'titulo': cfg['titulo'],
+        'ativo': bool(cfg['ativo']),
+        'url': request.host_url.rstrip('/') + '/c/' + cfg['token'],
+        'updated_at': cfg['updated_at'],
+    })
+
+
+@app.route('/api/catalogo/config', methods=['POST'])
+@api_login_required
+def api_catalogo_config_salvar():
+    db = get_db()
+    _catalogo_config(db)
+    data = request.get_json(silent=True) or {}
+    fields, params = [], []
+    if 'titulo' in data:
+        fields.append('titulo=?')
+        params.append((data['titulo'] or '').strip() or 'Catálogo de Touros')
+    if 'ativo' in data:
+        fields.append('ativo=?')
+        params.append(1 if data['ativo'] else 0)
+    if not fields:
+        return jsonify({'erro': 'Nenhum campo para atualizar'}), 400
+    fields.append('updated_at=CURRENT_TIMESTAMP')
+    db.execute(f"UPDATE catalogo_config SET {', '.join(fields)} WHERE id=1", params)
+    db.commit()
+    return jsonify({'ok': True})
+
+
+@app.route('/api/catalogo/regenerar', methods=['POST'])
+@api_master_required
+def api_catalogo_regenerar():
+    db = get_db()
+    _catalogo_config(db)
+    novo = secrets.token_urlsafe(12)
+    db.execute(
+        "UPDATE catalogo_config SET token=?, updated_at=CURRENT_TIMESTAMP WHERE id=1",
+        (novo,)
+    )
+    db.commit()
+    return jsonify({
+        'ok': True,
+        'token': novo,
+        'url': request.host_url.rstrip('/') + '/c/' + novo,
+    })
+
+
 @app.route('/api/estoque/grupos')
 @api_login_required
 def api_estoque_grupos():

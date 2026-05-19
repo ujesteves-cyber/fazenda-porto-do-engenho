@@ -104,3 +104,25 @@ def test_estoque_editar_aceita_preco(client):
         db = flask_app_module.get_db()
         row = db.execute("SELECT preco FROM estoque_touros WHERE id=1").fetchone()
         assert row["preco"] == 12500.50
+
+
+def test_catalogo_config_endpoint_retorna_token_url(client):
+    r = client.get("/api/catalogo/config")
+    assert r.status_code == 200
+    assert len(r.json["token"]) >= 12
+    assert r.json["url"].endswith("/c/" + r.json["token"])
+    assert r.json["ativo"] is True
+
+
+def test_catalogo_config_salvar_ativo(client):
+    r = client.post("/api/catalogo/config", json={"ativo": False})
+    assert r.status_code == 200
+    assert client.get("/api/catalogo/config").json["ativo"] is False
+
+
+def test_catalogo_regenerar_muda_token(client):
+    t1 = client.get("/api/catalogo/config").json["token"]
+    r = client.post("/api/catalogo/regenerar")
+    assert r.status_code == 200
+    assert r.json["token"] != t1
+    assert client.get("/api/catalogo/config").json["token"] == r.json["token"]
