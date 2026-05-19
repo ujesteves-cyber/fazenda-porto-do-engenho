@@ -20,6 +20,16 @@
     <div class="kpi-card green"><div class="kpi-label">Média de Venda</div><div class="kpi-value" id="gkVenda">-</div><div class="kpi-sub" id="gkVendaTotal">-</div></div>
 </div>
 
+<!-- Valor da arroba -->
+<div class="panel" style="margin-bottom:16px">
+    <div class="panel-body" style="padding:14px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <label for="valorArroba" style="font-size:11px;color:var(--gray60);font-weight:600;text-transform:uppercase;letter-spacing:0.3px">Valor da Arroba (R$)</label>
+        <input type="number" id="valorArroba" step="0.01" min="0" placeholder="ex: 320"
+               style="width:140px;padding:8px 12px;border:1px solid var(--gray20);border-radius:6px;font-family:'DM Mono',monospace;font-size:14px">
+        <span style="font-size:11px;color:var(--gray40)">Preço de catálogo = ((3,6 × ICIAGen) + 20) × valor da arroba. A tabela recalcula ao alterar.</span>
+    </div>
+</div>
+
 <!-- Actions bar -->
 <div class="filters">
     <input type="text" id="fBusca" placeholder="Buscar brinco, pai..." style="width:220px">
@@ -103,7 +113,6 @@
             <div class="form-field"><label>IDESM</label><input type="number" id="edIdesm" step="0.01"></div>
             <div class="form-field"><label>RMat</label><input type="number" id="edRmat" step="0.01"></div>
             <div class="form-field"><label>IFRIG</label><input type="number" id="edIfrig" step="0.01"></div>
-            <div class="form-field"><label>Preço Catálogo (R$)</label><input type="number" id="edPreco" step="0.01" min="0"></div>
             <div class="form-field"><label>Obs</label><input type="text" id="edObs"></div>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
@@ -129,6 +138,34 @@ const GRUPO_ID = {{ grupo_id }};
 let vendaTouroId = null;
 let currentSort = 'iciagen';
 let allTouros = [];
+let valorArroba = null;
+
+function precoCatalogo(iciagen, arroba) {
+    if (iciagen === null || iciagen === undefined ||
+        arroba === null || arroba === undefined) return null;
+    return Math.round(((3.6 * iciagen) + 20) * arroba * 100) / 100;
+}
+
+async function loadArroba() {
+    const data = await API.get('/api/catalogo/config');
+    if (data && data.valor_arroba !== null && data.valor_arroba !== undefined) {
+        valorArroba = data.valor_arroba;
+        document.getElementById('valorArroba').value = valorArroba;
+    }
+}
+
+async function salvarArroba() {
+    const raw = document.getElementById('valorArroba').value.trim();
+    valorArroba = raw === '' ? null : (parseFloat(raw) || null);
+    renderTouros();
+    await fetch('/api/catalogo/config', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({valor_arroba: valorArroba})
+    });
+}
+
+document.getElementById('valorArroba').addEventListener('change', salvarArroba);
 
 function setSort(col) {
     currentSort = col;
@@ -160,6 +197,10 @@ function renderTouros() {
             : (v ? '<span style="color:var(--gray40);font-size:11px">Sem valor</span>' : '');
         const pesoStr = t.peso ? `${formatNum(t.peso,0)}kg` : '-';
         const pesoData = t.data_pesagem ? `<br><span style="font-size:10px;color:var(--gray40)">${t.data_pesagem}</span>` : '';
+        const precoCalc = precoCatalogo(t.iciagen, valorArroba);
+        const precoStr = precoCalc !== null
+            ? 'R$ ' + precoCalc.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})
+            : '<span style="color:var(--gray40)">—</span>';
 
         let acoes = `<button class="btn btn-outline btn-sm" onclick='abrirEdicao(${JSON.stringify(t)})'>Editar</button> `;
         if (v) {
@@ -180,7 +221,7 @@ function renderTouros() {
             <td class="mono">${formatNum(t.idesm)}</td>
             <td class="mono">${formatNum(t.rmat)}</td>
             <td class="mono">${formatNum(t.ifrig)}</td>
-            <td class="mono" style="font-size:12px">${t.preco ? 'R$ ' + Number(t.preco).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}) : '<span style="color:var(--gray40)">—</span>'}</td>
+            <td class="mono" style="font-size:12px">${precoStr}</td>
             <td>${status}</td>
             <td>${valor}</td>
             <td style="white-space:nowrap">${acoes}</td>
@@ -232,7 +273,6 @@ function abrirEdicao(t) {
     document.getElementById('edRmat').value = t.rmat || '';
     document.getElementById('edIfrig').value = t.ifrig || '';
     document.getElementById('edObs').value = t.obs || '';
-    document.getElementById('edPreco').value = t.preco ?? '';
     document.getElementById('editModal').style.display = 'flex';
 }
 
@@ -251,7 +291,6 @@ async function salvarEdicao() {
         rmat: document.getElementById('edRmat').value,
         ifrig: document.getElementById('edIfrig').value,
         obs: document.getElementById('edObs').value,
-        preco: document.getElementById('edPreco').value,
     };
     await fetch(`/api/estoque/${id}`, {
         method: 'PUT',
@@ -328,6 +367,6 @@ async function renomearGrupo() {
     }
 }
 
-loadGrupo();
+loadArroba().then(loadGrupo);
 </script>
 {% endblock %}
