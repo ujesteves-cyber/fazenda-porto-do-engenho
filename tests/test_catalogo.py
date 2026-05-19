@@ -185,3 +185,26 @@ def test_orcamento_pdf_rejeita_sem_preco(client):
         buf, erro = gerar_pdf_orcamento_touros(db, logo, [1], None)
         assert buf is None
         assert 'preço' in erro.lower() or 'preco' in erro.lower()
+
+
+def test_orcamento_pdf_dedup_ids(client):
+    _insert_touro(client, brinco="D1", preco=10000, vendido=0)
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        from pecia_pdf import gerar_pdf_orcamento_touros
+        logo = os.path.join(flask_app_module.app.root_path, 'static', 'logo.jpg')
+        buf, erro = gerar_pdf_orcamento_touros(db, logo, [1, 1, 1], None)
+        assert erro is None
+        assert buf.getvalue()[:4] == b'%PDF'
+
+
+def test_orcamento_pdf_nome_com_xml_nao_quebra(client):
+    _insert_touro(client, brinco="X1", preco=10000, vendido=0)
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        from pecia_pdf import gerar_pdf_orcamento_touros
+        logo = os.path.join(flask_app_module.app.root_path, 'static', 'logo.jpg')
+        buf, erro = gerar_pdf_orcamento_touros(
+            db, logo, [1], 'Fazenda <Boi> & Cia')
+        assert erro is None
+        assert buf.getvalue()[:4] == b'%PDF'

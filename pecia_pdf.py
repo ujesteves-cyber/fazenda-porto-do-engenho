@@ -1,4 +1,5 @@
 """Geração de relatórios PDF para o PecIA usando ReportLab."""
+import html
 import os
 from datetime import datetime
 from io import BytesIO
@@ -690,6 +691,8 @@ def gerar_pdf_orcamento_touros(db, logo_path, bull_ids, cliente_nome=None):
     if not bull_ids:
         return None, 'Nenhum touro selecionado'
 
+    bull_ids = list(dict.fromkeys(bull_ids))
+
     placeholders = ','.join('?' * len(bull_ids))
     rows = db.execute(f"""
         SELECT id, brinco, data_nasc, pai, iciagen, idesm, rmat,
@@ -715,7 +718,7 @@ def gerar_pdf_orcamento_touros(db, logo_path, bull_ids, cliente_nome=None):
     title_style, sub_style = _styles()
     story = [Paragraph('Proposta Comercial — Touros', title_style)]
     if cliente_nome:
-        story.append(Paragraph(f'Cliente: {cliente_nome}', sub_style))
+        story.append(Paragraph(f'Cliente: {html.escape(cliente_nome)}', sub_style))
     else:
         story.append(Paragraph('Seleção de touros para aquisição.', sub_style))
 
