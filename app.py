@@ -84,6 +84,7 @@ from pecia_pdf import (
     gerar_pdf_ranking_indice,
     gerar_pdf_ficha_animal,
     gerar_pdf_panorama_rebanho,
+    gerar_pdf_orcamento_touros,
 )
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'), override=True)
@@ -1614,6 +1615,40 @@ def catalogo_publico_dados(token):
         'titulo': cfg['titulo'],
         'touros': [dict(r) for r in rows],
     })
+
+
+@app.route('/c/<token>/orcamento.pdf', methods=['POST'])
+def catalogo_publico_orcamento(token):
+    cfg = _catalogo_valido(token)
+    if not cfg:
+        return jsonify({'erro': 'Catálogo não disponível'}), 404
+
+    data = request.get_json(silent=True) or {}
+    bull_ids = data.get('bull_ids') or []
+    cliente_nome = (data.get('cliente_nome') or '').strip() or None
+
+    if not isinstance(bull_ids, list) or not bull_ids:
+        return jsonify({'erro': 'Selecione ao menos um touro'}), 400
+    try:
+        bull_ids = [int(b) for b in bull_ids]
+    except (TypeError, ValueError):
+        return jsonify({'erro': 'IDs de touro inválidos'}), 400
+
+    db = get_db()
+    logo_path = os.path.join(app.root_path, 'static', 'logo.jpg')
+    try:
+        buffer, erro = gerar_pdf_orcamento_touros(
+            db, logo_path, bull_ids, cliente_nome
+        )
+    except Exception as e:
+        return jsonify({'erro': f'Falha ao gerar o PDF: {str(e)}'}), 500
+    if erro:
+        return jsonify({'erro': erro}), 400
+
+    return send_file(
+        buffer, mimetype='application/pdf',
+        as_attachment=True, download_name='proposta-touros.pdf'
+    )
 
 
 @app.route('/api/estoque/grupos')

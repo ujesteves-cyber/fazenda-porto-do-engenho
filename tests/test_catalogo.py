@@ -208,3 +208,39 @@ def test_orcamento_pdf_nome_com_xml_nao_quebra(client):
             db, logo, [1], 'Fazenda <Boi> & Cia')
         assert erro is None
         assert buf.getvalue()[:4] == b'%PDF'
+
+
+def test_orcamento_route_gera_pdf(client):
+    token = _token(client)
+    _insert_touro(client, brinco="A1", preco=10000, vendido=0)
+    _insert_touro(client, brinco="A2", preco=5000, vendido=0)
+    r = client.post(f"/c/{token}/orcamento.pdf",
+                     json={"bull_ids": [1, 2], "cliente_nome": "Fulano"})
+    assert r.status_code == 200
+    assert r.mimetype == "application/pdf"
+    assert r.data[:4] == b"%PDF"
+
+
+def test_orcamento_route_selecao_vazia_400(client):
+    token = _token(client)
+    r = client.post(f"/c/{token}/orcamento.pdf", json={"bull_ids": []})
+    assert r.status_code == 400
+
+
+def test_orcamento_route_touro_vendido_400(client):
+    token = _token(client)
+    _insert_touro(client, brinco="V1", preco=10000, vendido=1)
+    r = client.post(f"/c/{token}/orcamento.pdf", json={"bull_ids": [1]})
+    assert r.status_code == 400
+
+
+def test_orcamento_route_sem_preco_400(client):
+    token = _token(client)
+    _insert_touro(client, brinco="SP", preco=None, vendido=0)
+    r = client.post(f"/c/{token}/orcamento.pdf", json={"bull_ids": [1]})
+    assert r.status_code == 400
+
+
+def test_orcamento_route_token_invalido_404(client):
+    r = client.post("/c/tokenfalso/orcamento.pdf", json={"bull_ids": [1]})
+    assert r.status_code == 404
