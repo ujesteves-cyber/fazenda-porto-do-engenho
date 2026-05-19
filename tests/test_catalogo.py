@@ -157,8 +157,9 @@ def test_catalogo_dados_inativo_404(client):
 
 
 def test_orcamento_pdf_gera_bytes(client):
-    _insert_touro(client, brinco="A1", preco=10000, vendido=0)
-    _insert_touro(client, brinco="A2", preco=5000, vendido=0)
+    _insert_touro(client, brinco="A1", vendido=0)
+    _insert_touro(client, brinco="A2", vendido=0)
+    _set_arroba(client, 300)
     with client.application.app_context():
         db = flask_app_module.get_db()
         from pecia_pdf import gerar_pdf_orcamento_touros
@@ -180,7 +181,8 @@ def test_orcamento_pdf_rejeita_vendido(client):
 
 
 def test_orcamento_pdf_rejeita_sem_preco(client):
-    _insert_touro(client, brinco="SP", preco=None, vendido=0)
+    _insert_touro(client, brinco="SP", iciagen=None, vendido=0)
+    _set_arroba(client, 300)
     with client.application.app_context():
         db = flask_app_module.get_db()
         from pecia_pdf import gerar_pdf_orcamento_touros
@@ -191,7 +193,8 @@ def test_orcamento_pdf_rejeita_sem_preco(client):
 
 
 def test_orcamento_pdf_dedup_ids(client):
-    _insert_touro(client, brinco="D1", preco=10000, vendido=0)
+    _insert_touro(client, brinco="D1", vendido=0)
+    _set_arroba(client, 300)
     with client.application.app_context():
         db = flask_app_module.get_db()
         from pecia_pdf import gerar_pdf_orcamento_touros
@@ -202,7 +205,8 @@ def test_orcamento_pdf_dedup_ids(client):
 
 
 def test_orcamento_pdf_nome_com_xml_nao_quebra(client):
-    _insert_touro(client, brinco="X1", preco=10000, vendido=0)
+    _insert_touro(client, brinco="X1", vendido=0)
+    _set_arroba(client, 300)
     with client.application.app_context():
         db = flask_app_module.get_db()
         from pecia_pdf import gerar_pdf_orcamento_touros
@@ -215,8 +219,9 @@ def test_orcamento_pdf_nome_com_xml_nao_quebra(client):
 
 def test_orcamento_route_gera_pdf(client):
     token = _token(client)
-    _insert_touro(client, brinco="A1", preco=10000, vendido=0)
-    _insert_touro(client, brinco="A2", preco=5000, vendido=0)
+    _insert_touro(client, brinco="A1", vendido=0)
+    _insert_touro(client, brinco="A2", vendido=0)
+    _set_arroba(client, 300)
     r = client.post(f"/c/{token}/orcamento.pdf",
                      json={"bull_ids": [1, 2], "cliente_nome": "Fulano"})
     assert r.status_code == 200
@@ -239,7 +244,8 @@ def test_orcamento_route_touro_vendido_400(client):
 
 def test_orcamento_route_sem_preco_400(client):
     token = _token(client)
-    _insert_touro(client, brinco="SP", preco=None, vendido=0)
+    _insert_touro(client, brinco="SP", iciagen=None, vendido=0)
+    _set_arroba(client, 300)
     r = client.post(f"/c/{token}/orcamento.pdf", json={"bull_ids": [1]})
     assert r.status_code == 400
 

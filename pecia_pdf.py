@@ -3,6 +3,7 @@ import html
 import os
 from datetime import datetime
 from io import BytesIO
+from precificacao import preco_catalogo
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -686,32 +687,39 @@ def gerar_pdf_panorama_rebanho(db, reports_dir, logo_path):
 def gerar_pdf_orcamento_touros(db, logo_path, bull_ids, cliente_nome=None):
     """Gera o PDF de proposta comercial em memória.
 
-    Retorna (BytesIO, None) em sucesso ou (None, mensagem_de_erro) em falha.
+    O preço de cada touro é calculado pela fórmula do catálogo a partir do
+    ICIAGen e do valor_arroba corrente. Retorna (BytesIO, None) em sucesso ou
+    (None, mensagem_de_erro) em falha.
     """
     if not bull_ids:
         return None, 'Nenhum touro selecionado'
-
     bull_ids = list(dict.fromkeys(bull_ids))
+
+    cfg = db.execute(
+        "SELECT valor_arroba FROM catalogo_config WHERE id=1"
+    ).fetchone()
+    valor_arroba = cfg['valor_arroba'] if cfg else None
 
     placeholders = ','.join('?' * len(bull_ids))
     rows = db.execute(f"""
         SELECT id, brinco, data_nasc, pai, iciagen, idesm, rmat,
-               peso, preco, vendido
+               peso, vendido
         FROM estoque_touros
         WHERE id IN ({placeholders})
     """, list(bull_ids)).fetchall()
     by_id = {r['id']: r for r in rows}
 
-    selecionados = []
+    selecionados = []  # lista de (row, preco)
     for bid in bull_ids:
         r = by_id.get(bid)
         if r is None:
             return None, f'Touro {bid} não encontrado'
         if r['vendido']:
             return None, f'Touro {r["brinco"]} já foi vendido'
-        if r['preco'] is None:
+        preco = preco_catalogo(r['iciagen'], valor_arroba)
+        if preco is None:
             return None, f'Touro {r["brinco"]} está sem preço'
-        selecionados.append(r)
+        selecionados.append((r, preco))
 
     buffer = BytesIO()
     doc = _build_doc(buffer, landscape(A4))
@@ -726,13 +734,13 @@ def gerar_pdf_orcamento_touros(db, logo_path, bull_ids, cliente_nome=None):
               'IDESM', 'RMAT', 'Peso (kg)', 'Preço']
     data = [header]
     total = 0.0
-    for i, r in enumerate(selecionados, 1):
-        total += r['preco'] or 0
+    for i, (r, preco) in enumerate(selecionados, 1):
+        total += preco
         data.append([
             str(i), r['brinco'] or '-', r['data_nasc'] or '-',
             (r['pai'] or '-')[:20],
             _fmt(r['iciagen']), _fmt(r['idesm']), _fmt(r['rmat']),
-            _fmt(r['peso'], 1), _fmt_money(r['preco']),
+            _fmt(r['peso'], 1), _fmt_money(preco),
         ])
     data.append(['', '', '', '', '', '', '', 'TOTAL', _fmt_money(total)])
 
