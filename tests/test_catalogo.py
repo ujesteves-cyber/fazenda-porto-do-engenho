@@ -274,3 +274,20 @@ def test_catalogo_config_salva_e_devolve_valor_arroba(client):
     assert r.status_code == 200
     cfg = client.get("/api/catalogo/config").json
     assert cfg["valor_arroba"] == 325.50
+
+
+def _set_arroba(client, valor):
+    """Define o valor da arroba via o endpoint de config."""
+    return client.post("/api/catalogo/config", json={"valor_arroba": valor})
+
+
+def test_catalogo_dados_preco_calculado(client):
+    token = _token(client)
+    _insert_touro(client, brinco="CALC", iciagen=0.5, vendido=0)
+    # Sem arroba definida → preço é null
+    sem = client.get(f"/c/{token}/dados").json["touros"]
+    assert sem[0]["preco"] is None
+    # Com arroba definida → preço calculado: ((3.6*0.5)+20)*300 = 6540.0
+    _set_arroba(client, 300)
+    com = client.get(f"/c/{token}/dados").json["touros"]
+    assert com[0]["preco"] == 6540.0

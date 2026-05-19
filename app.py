@@ -86,6 +86,7 @@ from pecia_pdf import (
     gerar_pdf_panorama_rebanho,
     gerar_pdf_orcamento_touros,
 )
+from precificacao import preco_catalogo
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'), override=True)
 
@@ -1613,16 +1614,22 @@ def catalogo_publico_dados(token):
     rows = db.execute("""
         SELECT et.id, et.brinco, et.data_nasc, et.pai, et.avo_paterno,
                et.avo_materno, et.idesm, et.iciagen, et.rmat, et.ifrig,
-               et.peso, et.data_pesagem, et.preco,
+               et.peso, et.data_pesagem,
                COALESCE(eg.nome, 'Sem safra') AS grupo
         FROM estoque_touros et
         LEFT JOIN estoque_grupos eg ON eg.id = et.grupo_id
         WHERE et.vendido = 0
         ORDER BY eg.nome, et.iciagen IS NULL, et.iciagen DESC
     """).fetchall()
+    valor_arroba = cfg['valor_arroba']
+    touros = []
+    for r in rows:
+        t = dict(r)
+        t['preco'] = preco_catalogo(r['iciagen'], valor_arroba)
+        touros.append(t)
     return jsonify({
         'titulo': cfg['titulo'],
-        'touros': [dict(r) for r in rows],
+        'touros': touros,
     })
 
 
