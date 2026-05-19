@@ -95,16 +95,22 @@ async function loadCatalogoLink() {
     const data = await API.get('/api/catalogo/config');
     if (data && data.url) {
         document.getElementById('catalogoUrl').value = data.url;
+    } else if (data !== null) {
+        document.getElementById('catalogoUrl').placeholder = 'Erro ao carregar o link';
     }
 }
 
 function copiarCatalogo() {
     const inp = document.getElementById('catalogoUrl');
+    if (!inp.value) {
+        alert('Link ainda não carregado. Recarregue a página.');
+        return;
+    }
     inp.select();
     if (navigator.clipboard) {
         navigator.clipboard.writeText(inp.value)
             .then(() => alert('Link copiado!'),
-                  () => document.execCommand('copy'));
+                  () => { document.execCommand('copy'); alert('Link copiado!'); });
     } else {
         document.execCommand('copy');
         alert('Link copiado!');
@@ -113,13 +119,17 @@ function copiarCatalogo() {
 
 async function regenerarCatalogo() {
     if (!confirm('Gerar um link novo? O link atual vai parar de funcionar imediatamente.')) return;
-    const res = await fetch('/api/catalogo/regenerar', {method: 'POST'});
-    const data = await res.json();
-    if (data.ok) {
-        document.getElementById('catalogoUrl').value = data.url;
-        alert('Novo link gerado.');
-    } else {
-        alert(data.erro || 'Erro ao gerar novo link');
+    try {
+        const res = await fetch('/api/catalogo/regenerar', {method: 'POST'});
+        const data = await res.json();
+        if (data.ok) {
+            document.getElementById('catalogoUrl').value = data.url;
+            alert('Novo link gerado.');
+        } else {
+            alert(data.erro || 'Erro ao gerar novo link');
+        }
+    } catch (e) {
+        alert('Falha de rede ao gerar novo link. Tente novamente.');
     }
 }
 
