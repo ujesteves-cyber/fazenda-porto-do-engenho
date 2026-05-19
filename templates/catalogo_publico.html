@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Catálogo de Touros – Porto do Engenho</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&family=DM+Mono:wght@400;500&display=swap');
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Barlow',sans-serif; background:#F4F1EA; color:#1A1A1A; font-size:14px; padding-bottom:96px; }
+        .cat-wrap { max-width:1100px; margin:0 auto; padding:24px 20px; }
+        .cat-header { display:flex; align-items:center; gap:16px; border-bottom:3px solid #D01B20; padding-bottom:16px; margin-bottom:20px; }
+        .cat-header img { height:60px; }
+        .cat-header h1 { font-family:'Barlow Condensed',sans-serif; font-size:24px; color:#D01B20; text-transform:uppercase; }
+        .cat-header p { font-size:12px; color:#666; }
+        .filtros { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+        .filtro-chip { background:#fff; border:1px solid #ddd; padding:6px 14px; border-radius:20px; cursor:pointer; font-size:13px; }
+        .filtro-chip.active { background:#D01B20; color:#fff; border-color:#D01B20; }
+        .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; }
+        .card { background:#fff; border:1px solid #e5e5e5; border-radius:8px; padding:14px; }
+        .card.sel { border-color:#D01B20; box-shadow:0 0 0 2px rgba(208,27,32,.15); }
+        .card-top { display:flex; justify-content:space-between; align-items:flex-start; }
+        .card-brinco { font-family:'DM Mono',monospace; font-weight:600; font-size:16px; }
+        .card-safra { font-size:10px; color:#999; text-transform:uppercase; }
+        .card-icia { margin:8px 0; font-size:13px; }
+        .card-icia strong { color:#D01B20; font-size:18px; font-family:'DM Mono',monospace; }
+        .card-row { display:flex; justify-content:space-between; font-size:12px; color:#666; padding:2px 0; }
+        .card-preco { font-family:'DM Mono',monospace; font-weight:600; font-size:15px; margin:8px 0; }
+        .card-preco.consulta { color:#999; font-weight:400; font-size:13px; }
+        .card-btns { display:flex; gap:6px; margin-top:8px; }
+        .btn { padding:7px 12px; border:none; border-radius:5px; cursor:pointer; font-size:12px; font-weight:600; font-family:inherit; }
+        .btn-ficha { background:#1A1A1A; color:#fff; flex:1; }
+        .btn-sel { background:#fff; border:1px solid #D01B20; color:#D01B20; flex:1; }
+        .btn-sel.on { background:#D01B20; color:#fff; }
+        .cart { position:fixed; bottom:0; left:0; right:0; background:#1A1A1A; color:#fff; padding:12px 20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+        .cart input { padding:8px 10px; border:none; border-radius:5px; font-family:inherit; font-size:13px; }
+        .cart .total { font-family:'DM Mono',monospace; font-size:18px; font-weight:600; }
+        .cart .btn-gerar { background:#D01B20; color:#fff; padding:10px 20px; }
+        .cart .btn-gerar:disabled { opacity:.4; cursor:not-allowed; }
+        .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:300; align-items:center; justify-content:center; padding:16px; }
+        .modal.open { display:flex; }
+        .modal-box { background:#fff; border-radius:8px; max-width:480px; width:100%; padding:24px; max-height:90vh; overflow-y:auto; }
+        .modal-box h2 { font-family:'Barlow Condensed',sans-serif; color:#D01B20; font-size:22px; }
+        .ficha-sec { margin-top:14px; }
+        .ficha-sec h3 { font-size:11px; text-transform:uppercase; color:#999; border-bottom:1px solid #eee; padding-bottom:3px; margin-bottom:6px; }
+        .ficha-row { display:flex; justify-content:space-between; font-size:13px; padding:3px 0; }
+        .ficha-row span:first-child { color:#666; }
+        .modal-close { background:#1A1A1A; color:#fff; width:100%; margin-top:16px; padding:10px; }
+    </style>
+</head>
+<body>
+    <div class="cat-wrap">
+        <div class="cat-header">
+            <img src="/static/logo.jpg" alt="Porto do Engenho">
+            <div>
+                <h1>Catálogo de Touros</h1>
+                <p>Fazenda Porto do Engenho · Nelore · Cariacica-ES</p>
+            </div>
+        </div>
+        <div class="filtros" id="filtros"></div>
+        <div class="grid" id="grid">
+            <p style="grid-column:1/-1;text-align:center;color:#999;padding:40px">Carregando...</p>
+        </div>
+    </div>
+
+    <div class="cart">
+        <input type="text" id="clienteNome" placeholder="Seu nome (opcional)">
+        <div style="flex:1"></div>
+        <span id="cartCount">0 touros</span>
+        <span class="total" id="cartTotal">R$ 0,00</span>
+        <button class="btn btn-gerar" id="btnGerar" onclick="gerarOrcamento()" disabled>Gerar orçamento</button>
+    </div>
+
+    <div class="modal" id="modal">
+        <div class="modal-box" id="modalBox"></div>
+    </div>
+
+    <script>
+    const TOKEN = "{{ token }}";
+    let touros = [];
+    let safraAtiva = 'TODAS';
+    const sel = new Set();
+
+    function moeda(v) {
+        return (Number(v) || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+    }
+    function num(v, d) {
+        return (v !== null && v !== undefined) ? Number(v).toFixed(d ?? 2) : '-';
+    }
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c => ({
+            '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+        }[c]));
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        const r = await fetch(`/c/${TOKEN}/dados`);
+        if (!r.ok) {
+            document.getElementById('grid').innerHTML =
+                '<p style="grid-column:1/-1;text-align:center;color:#D01B20;padding:40px">Catálogo não disponível.</p>';
+            return;
+        }
+        const data = await r.json();
+        touros = data.touros;
+        renderFiltros();
+        renderGrid();
+    });
+
+    function renderFiltros() {
+        const safras = ['TODAS', ...new Set(touros.map(t => t.grupo))];
+        document.getElementById('filtros').innerHTML = safras.map((s, i) =>
+            `<div class="filtro-chip ${s===safraAtiva?'active':''}" data-safra="${esc(s)}" data-idx="${i}">${s==='TODAS'?'Todas as safras':esc(s)}</div>`
+        ).join('');
+        document.querySelectorAll('.filtro-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                safraAtiva = chip.dataset.safra;
+                renderFiltros();
+                renderGrid();
+            });
+        });
+    }
+
+    function renderGrid() {
+        const lista = safraAtiva === 'TODAS'
+            ? touros : touros.filter(t => t.grupo === safraAtiva);
+        const grid = document.getElementById('grid');
+        if (!lista.length) {
+            grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:#999;padding:40px">Nenhum touro nesta safra.</p>';
+            return;
+        }
+        grid.innerHTML = lista.map(t => {
+            const temPreco = t.preco !== null && t.preco !== undefined;
+            const isSel = sel.has(t.id);
+            return `<div class="card ${isSel?'sel':''}">
+                <div class="card-top">
+                    <span class="card-brinco">${esc(t.brinco)}</span>
+                    <span class="card-safra">${esc(t.grupo)}</span>
+                </div>
+                <div class="card-icia">ICIAGen <strong>${num(t.iciagen)}</strong></div>
+                <div class="card-row"><span>IDESM</span><span>${num(t.idesm)}</span></div>
+                <div class="card-row"><span>RMAT</span><span>${num(t.rmat)}</span></div>
+                <div class="card-row"><span>Peso</span><span>${t.peso?num(t.peso,0)+' kg':'-'}</span></div>
+                <div class="card-preco ${temPreco?'':'consulta'}">${temPreco?moeda(t.preco):'Preço sob consulta'}</div>
+                <div class="card-btns">
+                    <button class="btn btn-ficha" data-ficha="${t.id}">Ver ficha</button>
+                    ${temPreco?`<button class="btn btn-sel ${isSel?'on':''}" data-sel="${t.id}">${isSel?'Selecionado':'Selecionar'}</button>`:''}
+                </div>
+            </div>`;
+        }).join('');
+        grid.querySelectorAll('[data-ficha]').forEach(b =>
+            b.addEventListener('click', () => verFicha(Number(b.dataset.ficha))));
+        grid.querySelectorAll('[data-sel]').forEach(b =>
+            b.addEventListener('click', () => toggleSel(Number(b.dataset.sel))));
+    }
+
+    function toggleSel(id) {
+        if (sel.has(id)) sel.delete(id); else sel.add(id);
+        renderGrid();
+        renderCart();
+    }
+
+    function renderCart() {
+        const ids = [...sel];
+        const total = ids.reduce((s, id) =>
+            s + (touros.find(t => t.id === id)?.preco || 0), 0);
+        document.getElementById('cartCount').textContent =
+            ids.length + (ids.length === 1 ? ' touro' : ' touros');
+        document.getElementById('cartTotal').textContent = moeda(total);
+        document.getElementById('btnGerar').disabled = ids.length === 0;
+    }
+
+    function verFicha(id) {
+        const t = touros.find(x => x.id === id);
+        if (!t) return;
+        const temPreco = t.preco !== null && t.preco !== undefined;
+        document.getElementById('modalBox').innerHTML = `
+            <h2>${esc(t.brinco)}</h2>
+            <p style="color:#999;font-size:12px">${esc(t.grupo)}</p>
+            <div class="ficha-sec"><h3>Genealogia</h3>
+                <div class="ficha-row"><span>Pai</span><span>${esc(t.pai||'-')}</span></div>
+                <div class="ficha-row"><span>Avô paterno</span><span>${esc(t.avo_paterno||'-')}</span></div>
+                <div class="ficha-row"><span>Avô materno</span><span>${esc(t.avo_materno||'-')}</span></div>
+                <div class="ficha-row"><span>Nascimento</span><span>${esc(t.data_nasc||'-')}</span></div>
+            </div>
+            <div class="ficha-sec"><h3>Índices</h3>
+                <div class="ficha-row"><span>ICIAGen</span><span>${num(t.iciagen)}</span></div>
+                <div class="ficha-row"><span>IDESM</span><span>${num(t.idesm)}</span></div>
+                <div class="ficha-row"><span>RMAT</span><span>${num(t.rmat)}</span></div>
+                <div class="ficha-row"><span>IFRIG</span><span>${num(t.ifrig)}</span></div>
+            </div>
+            <div class="ficha-sec"><h3>Dados físicos</h3>
+                <div class="ficha-row"><span>Peso</span><span>${t.peso?num(t.peso,0)+' kg':'-'}</span></div>
+                <div class="ficha-row"><span>Data da pesagem</span><span>${esc(t.data_pesagem||'-')}</span></div>
+                <div class="ficha-row"><span>Preço</span><span>${temPreco?moeda(t.preco):'Sob consulta'}</span></div>
+            </div>
+            <button class="btn modal-close" id="modalClose">Fechar</button>`;
+        document.getElementById('modal').classList.add('open');
+        document.getElementById('modalClose').addEventListener('click', fecharModal);
+    }
+    function fecharModal() { document.getElementById('modal').classList.remove('open'); }
+    document.getElementById('modal').addEventListener('click', e => {
+        if (e.target.id === 'modal') fecharModal();
+    });
+
+    async function gerarOrcamento() {
+        const btn = document.getElementById('btnGerar');
+        btn.disabled = true;
+        btn.textContent = 'Gerando...';
+        try {
+            const resp = await fetch(`/c/${TOKEN}/orcamento.pdf`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    bull_ids: [...sel],
+                    cliente_nome: document.getElementById('clienteNome').value.trim()
+                })
+            });
+            if (!resp.ok) {
+                let msg = 'Erro ao gerar o orçamento';
+                try { msg = (await resp.json()).erro || msg; } catch (e) {}
+                alert(msg);
+                return;
+            }
+            const blob = await resp.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'proposta-touros.pdf';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        } catch (e) {
+            alert('Erro de conexão: ' + e.message);
+        } finally {
+            btn.textContent = 'Gerar orçamento';
+            renderCart();
+        }
+    }
+    </script>
+</body>
+</html>

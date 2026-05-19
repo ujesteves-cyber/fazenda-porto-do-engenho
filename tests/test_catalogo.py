@@ -244,3 +244,15 @@ def test_orcamento_route_sem_preco_400(client):
 def test_orcamento_route_token_invalido_404(client):
     r = client.post("/c/tokenfalso/orcamento.pdf", json={"bull_ids": [1]})
     assert r.status_code == 404
+
+
+def test_catalogo_pagina_valida_200(client):
+    token = _token(client)
+    r = client.get(f"/c/{token}")
+    assert r.status_code == 200
+    assert b'Cat' in r.data
+
+
+def test_catalogo_pagina_invalida_404(client):
+    r = client.get("/c/tokenfalso")
+    assert r.status_code == 404

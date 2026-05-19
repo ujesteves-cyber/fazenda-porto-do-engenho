@@ -1651,6 +1651,14 @@ def catalogo_publico_orcamento(token):
     )
 
 
+@app.route('/c/<token>')
+def catalogo_publico_pagina(token):
+    cfg = _catalogo_valido(token)
+    if not cfg:
+        return render_template('catalogo_indisponivel.html'), 404
+    return render_template('catalogo_publico.html', token=token)
+
+
 @app.route('/api/estoque/grupos')
 @api_login_required
 def api_estoque_grupos():
