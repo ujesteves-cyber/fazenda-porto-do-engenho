@@ -3,6 +3,23 @@
 {% block page_title %}Estoque de Touros{% endblock %}
 
 {% block content %}
+<div class="panel" style="margin-bottom:24px">
+    <div class="panel-header" style="border-bottom:3px solid var(--red)">
+        <h2 style="font-size:15px">Link do Catálogo Público</h2>
+    </div>
+    <div class="panel-body" style="padding:16px">
+        <p style="font-size:12px;color:var(--gray60);margin-bottom:10px">
+            Compartilhe este link com clientes. Eles veem os touros disponíveis,
+            montam uma seleção e baixam o orçamento — sem precisar de login.
+        </p>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input type="text" id="catalogoUrl" readonly
+                   style="flex:1;min-width:240px;padding:8px 12px;border:1px solid var(--gray20);border-radius:6px;font-family:'DM Mono',monospace;font-size:12px">
+            <button class="btn btn-black btn-sm" onclick="copiarCatalogo()">Copiar</button>
+            <button class="btn btn-outline btn-sm" onclick="regenerarCatalogo()">Gerar novo link</button>
+        </div>
+    </div>
+</div>
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
     <h2 style="font-family:'Barlow Condensed',sans-serif;font-size:20px;text-transform:uppercase;letter-spacing:0.5px">Safras de Venda</h2>
     <button class="btn btn-red" onclick="novaSafra()">+ Nova Safra</button>
@@ -74,6 +91,39 @@ async function delGrupo(id, nome) {
     loadGrupos();
 }
 
+async function loadCatalogoLink() {
+    const data = await API.get('/api/catalogo/config');
+    if (data && data.url) {
+        document.getElementById('catalogoUrl').value = data.url;
+    }
+}
+
+function copiarCatalogo() {
+    const inp = document.getElementById('catalogoUrl');
+    inp.select();
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(inp.value)
+            .then(() => alert('Link copiado!'),
+                  () => document.execCommand('copy'));
+    } else {
+        document.execCommand('copy');
+        alert('Link copiado!');
+    }
+}
+
+async function regenerarCatalogo() {
+    if (!confirm('Gerar um link novo? O link atual vai parar de funcionar imediatamente.')) return;
+    const res = await fetch('/api/catalogo/regenerar', {method: 'POST'});
+    const data = await res.json();
+    if (data.ok) {
+        document.getElementById('catalogoUrl').value = data.url;
+        alert('Novo link gerado.');
+    } else {
+        alert(data.erro || 'Erro ao gerar novo link');
+    }
+}
+
+loadCatalogoLink();
 loadGrupos();
 </script>
 {% endblock %}
