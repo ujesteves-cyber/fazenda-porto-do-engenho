@@ -146,6 +146,7 @@ CREATE TABLE IF NOT EXISTS estoque_touros (
     vendido     INTEGER DEFAULT 0,
     data_venda  TEXT,
     valor_venda REAL,
+    preco       REAL,
     obs         TEXT,
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(brinco, grupo_id)
@@ -271,4 +272,16 @@ CREATE TABLE IF NOT EXISTS embriao_import (
     n_embrioes_total  INTEGER,
     imported_by       INTEGER REFERENCES usuarios(id),
     imported_at       DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- =========================================================
+-- Catálogo público de touros
+-- =========================================================
+
+CREATE TABLE IF NOT EXISTS catalogo_config (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    token       TEXT NOT NULL,
+    titulo      TEXT DEFAULT 'Catálogo de Touros',
+    ativo       INTEGER DEFAULT 1,
+    updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 );

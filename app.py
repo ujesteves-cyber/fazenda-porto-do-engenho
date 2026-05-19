@@ -149,6 +149,11 @@ def init_db():
         db.execute("ALTER TABLE requisicoes_itens ADD COLUMN item_catalogo_id INTEGER REFERENCES itens_catalogo(id)")
     db.execute("CREATE INDEX IF NOT EXISTS idx_req_itens_cat ON requisicoes_itens(item_catalogo_id)")
 
+    # Migração: coluna `preco` em estoque_touros (bancos legados)
+    cols = [r[1] for r in db.execute("PRAGMA table_info(estoque_touros)").fetchall()]
+    if 'preco' not in cols:
+        db.execute("ALTER TABLE estoque_touros ADD COLUMN preco REAL")
+
     # Backfill: linka itens existentes ao catálogo e recalcula estatísticas
     db.row_factory = sqlite3.Row
     orfaos = db.execute("""

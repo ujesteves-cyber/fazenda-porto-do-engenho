@@ -1,0 +1,86 @@
+import os
+import sqlite3
+import tempfile
+import pytest
+from pathlib import Path
+
+import app as flask_app_module
+
+
+@pytest.fixture
+def client():
+    """Flask test client com DB temporário isolado."""
+    db_fd, db_path = tempfile.mkstemp(suffix=".db")
+    flask_app_module.app.config["TESTING"] = True
+    conn = sqlite3.connect(db_path)
+    schema = Path("schema.sql").read_text(encoding="utf-8")
+    conn.executescript(schema)
+    conn.execute(
+        "INSERT INTO usuarios (nome, email, senha_hash, papel) "
+        "VALUES (?, ?, ?, ?)",
+        ("Tester", "test@ex.com", "x", "master")
+    )
+    conn.commit()
+    conn.close()
+
+    original_get_db = flask_app_module.get_db
+
+    def get_db_test():
+        from flask import g
+        if "db" not in g:
+            g.db = sqlite3.connect(db_path)
+            g.db.row_factory = sqlite3.Row
+            g.db.execute("PRAGMA foreign_keys = ON")
+        return g.db
+
+    flask_app_module.get_db = get_db_test
+
+    with flask_app_module.app.test_client() as c:
+        with c.session_transaction() as sess:
+            sess["user_id"] = 1
+            sess["user_nome"] = "Tester"
+            sess["papel"] = "master"
+        yield c
+
+    flask_app_module.get_db = original_get_db
+    os.close(db_fd)
+    os.unlink(db_path)
+
+
+def _insert_touro(client, **kw):
+    """Insere um touro de estoque no DB temporário."""
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        db.execute(
+            "INSERT OR IGNORE INTO estoque_grupos (id, nome) VALUES (1, 'Safra Teste')"
+        )
+        cols = ['brinco', 'grupo_id', 'iciagen', 'idesm', 'rmat', 'ifrig',
+                'peso', 'data_nasc', 'pai', 'preco', 'vendido']
+        defaults = {
+            'brinco': 'A1', 'grupo_id': 1, 'iciagen': 0.50, 'idesm': 0.30,
+            'rmat': 0.20, 'ifrig': 0.10, 'peso': 480, 'data_nasc': '01/01/2023',
+            'pai': 'TOURO PAI', 'preco': 10000.0, 'vendido': 0,
+        }
+        defaults.update(kw)
+        db.execute(
+            f"INSERT INTO estoque_touros ({','.join(cols)}) "
+            f"VALUES ({','.join('?' * len(cols))})",
+            [defaults[c] for c in cols]
+        )
+        db.commit()
+
+
+def test_schema_tem_coluna_preco(client):
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        cols = [r[1] for r in
+                db.execute("PRAGMA table_info(estoque_touros)").fetchall()]
+        assert 'preco' in cols
+
+
+def test_schema_tem_tabela_catalogo_config(client):
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        tabelas = [r[0] for r in db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+        assert 'catalogo_config' in tabelas
