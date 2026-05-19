@@ -84,3 +84,13 @@ def test_schema_tem_tabela_catalogo_config(client):
         tabelas = [r[0] for r in db.execute(
             "SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
         assert 'catalogo_config' in tabelas
+
+
+def test_catalogo_config_helper_cria_e_reusa(client):
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        c1 = flask_app_module._catalogo_config(db)
+        c2 = flask_app_module._catalogo_config(db)
+        assert c1["token"]
+        assert len(c1["token"]) >= 12
+        assert c1["token"] == c2["token"]  # idempotente

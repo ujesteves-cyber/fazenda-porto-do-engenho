@@ -1,4 +1,5 @@
 import os
+import secrets
 import sqlite3
 import json
 import csv
@@ -183,6 +184,14 @@ def init_db():
                 "INSERT INTO usuarios (nome, email, senha_hash, papel) VALUES (?, ?, ?, 'master')",
                 ('Dr. Anselmo', admin_email, senha_hash)
             )
+
+    # Bootstrap da configuração do catálogo público
+    cfg = db.execute("SELECT id FROM catalogo_config WHERE id=1").fetchone()
+    if cfg is None:
+        db.execute(
+            "INSERT INTO catalogo_config (id, token) VALUES (1, ?)",
+            (secrets.token_urlsafe(12),)
+        )
 
     db.commit()
     db.close()
@@ -1505,6 +1514,20 @@ def _get_val(r, *keys):
         if v is not None and str(v).strip():
             return v
     return None
+
+
+def _catalogo_config(db):
+    """Retorna a linha única de catalogo_config, criando-a com um token
+    novo se ainda não existir. Idempotente."""
+    row = db.execute("SELECT * FROM catalogo_config WHERE id=1").fetchone()
+    if row is None:
+        db.execute(
+            "INSERT INTO catalogo_config (id, token) VALUES (1, ?)",
+            (secrets.token_urlsafe(12),)
+        )
+        db.commit()
+        row = db.execute("SELECT * FROM catalogo_config WHERE id=1").fetchone()
+    return row
 
 
 @app.route('/api/estoque/grupos')
