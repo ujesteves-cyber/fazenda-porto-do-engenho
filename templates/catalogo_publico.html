@@ -24,6 +24,21 @@
         .badge-vendido { position:absolute; top:10px; right:10px; background:#666; color:#fff;
                          padding:3px 8px; border-radius:3px; font-size:10px; font-weight:700;
                          letter-spacing:0.5px; font-family:'Barlow Condensed',sans-serif; }
+        .card-video-thumb { position:relative; width:100%; aspect-ratio:16/9; background:#000;
+                            border-radius:5px; overflow:hidden; margin-bottom:10px; cursor:pointer; }
+        .card-video-thumb img { width:100%; height:100%; object-fit:cover; }
+        .card-video-thumb::after { content:'▶'; position:absolute; top:50%; left:50%;
+                                   transform:translate(-50%,-50%); color:#fff; font-size:32px;
+                                   text-shadow:0 2px 8px rgba(0,0,0,.6); pointer-events:none; }
+        .badge-video { display:inline-block; background:#D01B20; color:#fff; font-size:10px;
+                       font-weight:700; padding:3px 7px; border-radius:3px; cursor:pointer;
+                       margin-bottom:8px; }
+        .ficha-video { aspect-ratio:16/9; background:#000; border-radius:5px; overflow:hidden;
+                       margin-bottom:14px; }
+        .ficha-video iframe, .ficha-video video { width:100%; height:100%; border:0; }
+        .ficha-video-link { display:block; text-align:center; padding:14px; background:#1A1A1A;
+                            color:#fff; text-decoration:none; border-radius:5px; margin-bottom:14px;
+                            font-weight:600; }
         .card-top { display:flex; justify-content:space-between; align-items:flex-start; }
         .card-brinco { font-family:'DM Mono',monospace; font-weight:600; font-size:16px; }
         .card-safra { font-size:10px; color:#999; text-transform:uppercase; }
@@ -133,6 +148,15 @@
             grid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:#999;padding:40px">Nenhum touro nesta safra.</p>';
             return;
         }
+        function blocoVideo(t) {
+            if (!t.video_kind || t.video_kind === 'none') return '';
+            if (t.video_kind === 'youtube' && t.video_thumb) {
+                return `<div class="card-video-thumb" data-ficha="${t.id}">
+                            <img src="${esc(t.video_thumb)}" alt="Vídeo do touro" loading="lazy">
+                        </div>`;
+            }
+            return `<span class="badge-video" data-ficha="${t.id}">▶ Vídeo</span>`;
+        }
         grid.innerHTML = lista.map(t => {
             const temPreco = t.preco !== null && t.preco !== undefined;
             const isSel = sel.has(t.id);
@@ -145,6 +169,7 @@
                 `<button class="btn btn-sel ${isSel?'on':''}" data-sel="${t.id}">${isSel?'Selecionado':'Selecionar'}</button>`;
             return `<div class="${classes.join(' ')}">
                 ${selo}
+                ${blocoVideo(t)}
                 <div class="card-top">
                     <span class="card-brinco">${esc(t.brinco)}</span>
                     <span class="card-safra">${esc(t.grupo)}</span>
@@ -191,9 +216,21 @@
         const t = touros.find(x => x.id === id);
         if (!t) return;
         const temPreco = t.preco !== null && t.preco !== undefined;
+        const titulo = t.vendido ? `VENDIDO — ${esc(t.brinco)}` : esc(t.brinco);
+
+        let bloco = '';
+        if (t.video_kind === 'youtube' || t.video_kind === 'vimeo') {
+            bloco = `<div class="ficha-video"><iframe src="${esc(t.video_embed)}" allowfullscreen allow="autoplay; encrypted-media"></iframe></div>`;
+        } else if (t.video_kind === 'video') {
+            bloco = `<div class="ficha-video"><video controls src="${esc(t.video_external)}"></video></div>`;
+        } else if (t.video_kind === 'external') {
+            bloco = `<a class="ficha-video-link" href="${esc(t.video_external)}" target="_blank" rel="noopener noreferrer">▶ Abrir vídeo em nova aba</a>`;
+        }
+
         document.getElementById('modalBox').innerHTML = `
-            <h2>${esc(t.brinco)}</h2>
+            <h2>${titulo}</h2>
             <p style="color:#999;font-size:12px">${esc(t.grupo)}</p>
+            ${bloco}
             <div class="ficha-sec"><h3>Genealogia</h3>
                 <div class="ficha-row"><span>Pai</span><span>${esc(t.pai||'-')}</span></div>
                 <div class="ficha-row"><span>Avô paterno</span><span>${esc(t.avo_paterno||'-')}</span></div>
