@@ -458,11 +458,16 @@ async function salvarVideo() {
 
 async function removerVideo() {
     const id = document.getElementById('videoTouroId').value;
-    await fetch(`/api/estoque/${id}/video`, {
+    const res = await fetch(`/api/estoque/${id}/video`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({url: null})
     });
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.erro || 'Erro ao remover o vídeo');
+        return;
+    }
     fecharModal('videoModal');
     loadGrupo();
 }
