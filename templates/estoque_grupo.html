@@ -54,7 +54,7 @@
                     <th class="sortable" onclick="setSort('iciagen')">ICIAGen <span class="sort-icon" data-col="iciagen"></span></th>
                     <th class="sortable" onclick="setSort('idesm')">IDESM <span class="sort-icon" data-col="idesm"></span></th>
                     <th class="sortable" onclick="setSort('rmat')">RMat <span class="sort-icon" data-col="rmat"></span></th>
-                    <th>IFRIG</th><th>Preço</th><th>Status</th><th>Valor</th><th>Acoes</th>
+                    <th>IFRIG</th><th>Preço</th><th>Vídeo</th><th>Status</th><th>Valor</th><th>Acoes</th>
                 </tr>
             </thead>
             <tbody id="tourosBody"></tbody>
@@ -122,6 +122,29 @@
     </div>
 </div>
 
+<!-- Modal vídeo -->
+<div id="videoModal" class="modal-overlay">
+    <div class="modal-box" style="width:480px">
+        <h3 style="font-family:'Barlow Condensed',sans-serif;font-size:18px;margin-bottom:16px">
+            Vídeo do touro <span id="videoModalBrinco" style="font-family:'DM Mono',monospace"></span>
+        </h3>
+        <input type="hidden" id="videoTouroId">
+        <div class="form-field">
+            <label>Link do vídeo</label>
+            <input type="url" id="videoUrlInput" placeholder="https://youtu.be/... ou https://drive.google.com/..."
+                   style="width:100%;font-family:'DM Mono',monospace;font-size:12px">
+        </div>
+        <div id="videoKindChip" style="margin:8px 0 16px 0;font-size:12px"></div>
+        <div style="display:flex;gap:8px;justify-content:space-between">
+            <button id="btnRemoverVideo" class="btn btn-outline btn-sm" onclick="removerVideo()" style="display:none">Remover</button>
+            <div style="display:flex;gap:8px;margin-left:auto">
+                <button class="btn btn-outline btn-sm" onclick="fecharModal('videoModal')">Cancelar</button>
+                <button class="btn btn-red btn-sm" onclick="salvarVideo()">Salvar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <style>
 .modal-overlay { display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:200;align-items:center;justify-content:center; }
 .modal-box { background:var(--white);border-radius:8px;padding:32px;box-shadow:0 8px 32px rgba(0,0,0,0.3); }
@@ -175,6 +198,14 @@ function setSort(col) {
     renderTouros();
 }
 
+function botaoVideo(t) {
+    if (t.video_url) {
+        const url = t.video_url.replace(/"/g, '&quot;');
+        return `<button class="btn btn-red btn-sm" title="${url}" onclick='abrirVideoModal(${t.id}, ${JSON.stringify(t.video_url)})'>✓ Vídeo</button>`;
+    }
+    return `<button class="btn btn-outline btn-sm" onclick='abrirVideoModal(${t.id}, null)'>+ Vídeo</button>`;
+}
+
 function renderTouros() {
     const sorted = [...allTouros].sort((a, b) => {
         if (currentSort === 'brinco') return (a.brinco || '').localeCompare(b.brinco || '');
@@ -185,7 +216,7 @@ function renderTouros() {
 
     const tbody = document.getElementById('tourosBody');
     if (!sorted.length) {
-        tbody.innerHTML = '<tr><td colspan="14" style="text-align:center;color:var(--gray40);padding:40px">Nenhum touro nesta safra. Importe uma planilha.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="15" style="text-align:center;color:var(--gray40);padding:40px">Nenhum touro nesta safra. Importe uma planilha.</td></tr>';
         return;
     }
 
@@ -222,6 +253,7 @@ function renderTouros() {
             <td class="mono">${formatNum(t.rmat)}</td>
             <td class="mono">${formatNum(t.ifrig)}</td>
             <td class="mono" style="font-size:12px">${precoStr}</td>
+            <td>${botaoVideo(t)}</td>
             <td>${status}</td>
             <td>${valor}</td>
             <td style="white-space:nowrap">${acoes}</td>
@@ -365,6 +397,74 @@ async function renomearGrupo() {
     } else {
         alert(data.erro || 'Erro ao renomear');
     }
+}
+
+function detectarKindCliente(url) {
+    if (!url || typeof url !== 'string') return 'none';
+    url = url.trim();
+    if (!url || url.length > 500) return 'none';
+    if (/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^&]*&)*v=|shorts\/|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{11}/.test(url)) return 'youtube';
+    if (/^https?:\/\/(?:www\.)?vimeo\.com\/\d+/.test(url)) return 'vimeo';
+    if (/^https?:\/\/[^?\s]+\.(?:mp4|webm|ogg|mov)(?:\?.*)?$/i.test(url)) return 'video';
+    if (/^https?:\/\/[^\s]+$/.test(url)) return 'external';
+    return 'none';
+}
+
+function atualizarChipVideo() {
+    const url = document.getElementById('videoUrlInput').value;
+    const chip = document.getElementById('videoKindChip');
+    if (!url.trim()) { chip.innerHTML = ''; return; }
+    const k = detectarKindCliente(url);
+    const labels = {
+        youtube: '✓ YouTube (vai mostrar miniatura e embed)',
+        vimeo: '✓ Vimeo (vai mostrar embed)',
+        video: '✓ Vídeo direto (vai tocar inline)',
+        external: '✓ Link externo (vai abrir em nova aba)',
+        none: '✗ URL inválida',
+    };
+    const cor = k === 'none' ? '#D01B20' : '#1A1A1A';
+    chip.innerHTML = `<span style="color:${cor}">${labels[k]}</span>`;
+}
+
+function abrirVideoModal(touroId, currentUrl) {
+    document.getElementById('videoTouroId').value = touroId;
+    document.getElementById('videoUrlInput').value = currentUrl || '';
+    const brinco = (allTouros.find(t => t.id === touroId) || {}).brinco || '';
+    document.getElementById('videoModalBrinco').textContent = brinco;
+    document.getElementById('btnRemoverVideo').style.display = currentUrl ? 'inline-block' : 'none';
+    atualizarChipVideo();
+    document.getElementById('videoModal').style.display = 'flex';
+    document.getElementById('videoUrlInput').focus();
+}
+
+document.getElementById('videoUrlInput').addEventListener('input', atualizarChipVideo);
+
+async function salvarVideo() {
+    const id = document.getElementById('videoTouroId').value;
+    const url = document.getElementById('videoUrlInput').value.trim();
+    const res = await fetch(`/api/estoque/${id}/video`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({url: url || null})
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        alert(data.erro || 'Erro ao salvar o vídeo');
+        return;
+    }
+    fecharModal('videoModal');
+    loadGrupo();
+}
+
+async function removerVideo() {
+    const id = document.getElementById('videoTouroId').value;
+    await fetch(`/api/estoque/${id}/video`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({url: null})
+    });
+    fecharModal('videoModal');
+    loadGrupo();
 }
 
 loadArroba().then(loadGrupo);
