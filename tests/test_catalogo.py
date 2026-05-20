@@ -55,11 +55,11 @@ def _insert_touro(client, **kw):
             "INSERT OR IGNORE INTO estoque_grupos (id, nome) VALUES (1, 'Safra Teste')"
         )
         cols = ['brinco', 'grupo_id', 'iciagen', 'idesm', 'rmat', 'ifrig',
-                'peso', 'data_nasc', 'pai', 'preco', 'vendido']
+                'peso', 'data_nasc', 'pai', 'preco', 'vendido', 'video_url']
         defaults = {
             'brinco': 'A1', 'grupo_id': 1, 'iciagen': 0.50, 'idesm': 0.30,
             'rmat': 0.20, 'ifrig': 0.10, 'peso': 480, 'data_nasc': '01/01/2023',
-            'pai': 'TOURO PAI', 'preco': 10000.0, 'vendido': 0,
+            'pai': 'TOURO PAI', 'preco': 10000.0, 'vendido': 0, 'video_url': None,
         }
         defaults.update(kw)
         db.execute(
@@ -294,3 +294,11 @@ def test_catalogo_dados_preco_calculado(client):
     _set_arroba(client, 300)
     com = client.get(f"/c/{token}/dados").json["touros"]
     assert com[0]["preco"] == 6540.0
+
+
+def test_schema_tem_coluna_video_url(client):
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        cols = [r[1] for r in
+                db.execute("PRAGMA table_info(estoque_touros)").fetchall()]
+        assert 'video_url' in cols

@@ -148,6 +148,7 @@ CREATE TABLE IF NOT EXISTS estoque_touros (
     valor_venda REAL,
     preco       REAL,
     obs         TEXT,
+    video_url   TEXT,
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(brinco, grupo_id)
 );

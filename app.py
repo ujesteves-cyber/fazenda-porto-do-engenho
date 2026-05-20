@@ -162,6 +162,11 @@ def init_db():
     if 'valor_arroba' not in cols:
         db.execute("ALTER TABLE catalogo_config ADD COLUMN valor_arroba REAL")
 
+    # Migração: coluna `video_url` em estoque_touros (bancos legados)
+    cols = [r[1] for r in db.execute("PRAGMA table_info(estoque_touros)").fetchall()]
+    if 'video_url' not in cols:
+        db.execute("ALTER TABLE estoque_touros ADD COLUMN video_url TEXT")
+
     # Backfill: linka itens existentes ao catálogo e recalcula estatísticas
     db.row_factory = sqlite3.Row
     orfaos = db.execute("""
