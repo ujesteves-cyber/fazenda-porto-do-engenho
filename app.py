@@ -87,6 +87,7 @@ from pecia_pdf import (
     gerar_pdf_orcamento_touros,
 )
 from precificacao import preco_catalogo
+from videos import normalize_video_url
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'), override=True)
 
@@ -1871,6 +1872,45 @@ def api_estoque_editar(touro_id):
     db.execute(f"UPDATE estoque_touros SET {', '.join(fields)} WHERE id=?", params)
     db.commit()
     return jsonify({'ok': True})
+
+
+@app.route('/api/estoque/<int:touro_id>/video', methods=['POST'])
+@api_login_required
+def api_estoque_set_video(touro_id):
+    db = get_db()
+    existe = db.execute(
+        "SELECT id FROM estoque_touros WHERE id=?", (touro_id,)
+    ).fetchone()
+    if existe is None:
+        return jsonify({'erro': 'Touro não encontrado'}), 404
+
+    data = request.get_json(silent=True) or {}
+    url = data.get('url')
+
+    if url is None or (isinstance(url, str) and not url.strip()):
+        db.execute(
+            "UPDATE estoque_touros SET video_url=NULL WHERE id=?",
+            (touro_id,)
+        )
+        db.commit()
+        return jsonify({
+            'ok': True,
+            'kind': 'none',
+            'embed_url': None,
+            'thumb_url': None,
+            'external_url': None,
+        })
+
+    info = normalize_video_url(url)
+    if info['kind'] == 'none':
+        return jsonify({'erro': 'URL inválida'}), 400
+
+    db.execute(
+        "UPDATE estoque_touros SET video_url=? WHERE id=?",
+        (url.strip(), touro_id)
+    )
+    db.commit()
+    return jsonify({'ok': True, **info})
 
 
 @app.route('/api/estoque/<int:touro_id>/vender', methods=['POST'])

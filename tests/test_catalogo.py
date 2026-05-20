@@ -302,3 +302,51 @@ def test_schema_tem_coluna_video_url(client):
         cols = [r[1] for r in
                 db.execute("PRAGMA table_info(estoque_touros)").fetchall()]
         assert 'video_url' in cols
+
+
+def test_set_video_url_valida_youtube(client):
+    _insert_touro(client, brinco="V1")
+    r = client.post("/api/estoque/1/video",
+                    json={"url": "https://youtu.be/dQw4w9WgXcQ"})
+    assert r.status_code == 200
+    assert r.json["ok"] is True
+    assert r.json["kind"] == "youtube"
+    assert r.json["embed_url"].startswith("https://www.youtube-nocookie.com/embed/")
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        row = db.execute("SELECT video_url FROM estoque_touros WHERE id=1").fetchone()
+        assert row["video_url"] == "https://youtu.be/dQw4w9WgXcQ"
+
+
+def test_set_video_url_invalida_javascript(client):
+    _insert_touro(client, brinco="V2")
+    r = client.post("/api/estoque/1/video",
+                    json={"url": "javascript:alert(1)"})
+    assert r.status_code == 400
+    assert "url" in r.json["erro"].lower() or "inválid" in r.json["erro"].lower()
+
+
+def test_set_video_url_remover(client):
+    _insert_touro(client, brinco="V3", video_url="https://youtu.be/ABC")
+    r = client.post("/api/estoque/1/video", json={"url": None})
+    assert r.status_code == 200
+    assert r.json["kind"] == "none"
+    with client.application.app_context():
+        db = flask_app_module.get_db()
+        row = db.execute("SELECT video_url FROM estoque_touros WHERE id=1").fetchone()
+        assert row["video_url"] is None
+
+
+def test_set_video_url_sem_login(client):
+    _insert_touro(client, brinco="V4")
+    with client.session_transaction() as s:
+        s.clear()
+    r = client.post("/api/estoque/1/video",
+                    json={"url": "https://youtu.be/X"})
+    assert r.status_code == 401
+
+
+def test_set_video_url_touro_inexistente(client):
+    r = client.post("/api/estoque/999/video",
+                    json={"url": "https://youtu.be/X"})
+    assert r.status_code == 404
