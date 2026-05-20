@@ -19,6 +19,11 @@
         .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; }
         .card { background:#fff; border:1px solid #e5e5e5; border-radius:8px; padding:14px; }
         .card.sel { border-color:#D01B20; box-shadow:0 0 0 2px rgba(208,27,32,.15); }
+        .card.vendido { opacity:0.6; filter:grayscale(1); border-color:#bbb; position:relative; }
+        .card.vendido .card-preco { color:#999; font-weight:400; }
+        .badge-vendido { position:absolute; top:10px; right:10px; background:#666; color:#fff;
+                         padding:3px 8px; border-radius:3px; font-size:10px; font-weight:700;
+                         letter-spacing:0.5px; font-family:'Barlow Condensed',sans-serif; }
         .card-top { display:flex; justify-content:space-between; align-items:flex-start; }
         .card-brinco { font-family:'DM Mono',monospace; font-weight:600; font-size:16px; }
         .card-safra { font-size:10px; color:#999; text-transform:uppercase; }
@@ -131,7 +136,15 @@
         grid.innerHTML = lista.map(t => {
             const temPreco = t.preco !== null && t.preco !== undefined;
             const isSel = sel.has(t.id);
-            return `<div class="card ${isSel?'sel':''}">
+            const isVend = !!t.vendido;
+            const classes = ['card'];
+            if (isVend) classes.push('vendido');
+            else if (isSel) classes.push('sel');
+            const selo = isVend ? '<span class="badge-vendido">VENDIDO</span>' : '';
+            const btnSel = (isVend || !temPreco) ? '' :
+                `<button class="btn btn-sel ${isSel?'on':''}" data-sel="${t.id}">${isSel?'Selecionado':'Selecionar'}</button>`;
+            return `<div class="${classes.join(' ')}">
+                ${selo}
                 <div class="card-top">
                     <span class="card-brinco">${esc(t.brinco)}</span>
                     <span class="card-safra">${esc(t.grupo)}</span>
@@ -146,7 +159,7 @@
                 <div class="card-preco ${temPreco?'':'consulta'}">${temPreco?moeda(t.preco):'Preço sob consulta'}</div>
                 <div class="card-btns">
                     <button class="btn btn-ficha" data-ficha="${t.id}">Ver ficha</button>
-                    ${temPreco?`<button class="btn btn-sel ${isSel?'on':''}" data-sel="${t.id}">${isSel?'Selecionado':'Selecionar'}</button>`:''}
+                    ${btnSel}
                 </div>
             </div>`;
         }).join('');
@@ -157,6 +170,8 @@
     }
 
     function toggleSel(id) {
+        const t = touros.find(x => x.id === id);
+        if (!t || t.vendido) return;
         if (sel.has(id)) sel.delete(id); else sel.add(id);
         renderGrid();
         renderCart();
