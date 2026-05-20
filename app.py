@@ -1620,11 +1620,10 @@ def catalogo_publico_dados(token):
     rows = db.execute("""
         SELECT et.id, et.brinco, et.data_nasc, et.pai, et.avo_paterno,
                et.avo_materno, et.idesm, et.iciagen, et.rmat, et.ifrig,
-               et.peso, et.data_pesagem,
+               et.peso, et.data_pesagem, et.vendido, et.video_url,
                COALESCE(eg.nome, 'Sem safra') AS grupo
         FROM estoque_touros et
         LEFT JOIN estoque_grupos eg ON eg.id = et.grupo_id
-        WHERE et.vendido = 0
         ORDER BY eg.nome, et.iciagen IS NULL, et.iciagen DESC
     """).fetchall()
     valor_arroba = cfg['valor_arroba']
@@ -1632,6 +1631,13 @@ def catalogo_publico_dados(token):
     for r in rows:
         t = dict(r)
         t['preco'] = preco_catalogo(r['iciagen'], valor_arroba)
+        v = normalize_video_url(r['video_url'])
+        t['video_kind'] = v['kind']
+        t['video_embed'] = v['embed_url']
+        t['video_thumb'] = v['thumb_url']
+        t['video_external'] = v['external_url']
+        # video_url crú já está em t (vem do dict(r)); removemos pra não vazar
+        t.pop('video_url', None)
         touros.append(t)
     return jsonify({
         'titulo': cfg['titulo'],

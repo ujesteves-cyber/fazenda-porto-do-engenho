@@ -136,15 +136,15 @@ def test_catalogo_dados_token_invalido_404(client):
     assert client.get("/c/tokenfalso/dados").status_code == 404
 
 
-def test_catalogo_dados_so_disponiveis(client):
+def test_catalogo_dados_inclui_vendidos(client):
     token = _token(client)
     _insert_touro(client, brinco="DISP", vendido=0, preco=10000)
     _insert_touro(client, brinco="VEND", vendido=1, preco=9000)
     r = client.get(f"/c/{token}/dados")
     assert r.status_code == 200
-    brincos = [t["brinco"] for t in r.json["touros"]]
-    assert "DISP" in brincos
-    assert "VEND" not in brincos
+    touros = {t["brinco"]: t for t in r.json["touros"]}
+    assert "DISP" in touros and touros["DISP"]["vendido"] == 0
+    assert "VEND" in touros and touros["VEND"]["vendido"] == 1
 
 
 def test_catalogo_dados_inativo_404(client):
@@ -350,3 +350,24 @@ def test_set_video_url_touro_inexistente(client):
     r = client.post("/api/estoque/999/video",
                     json={"url": "https://youtu.be/X"})
     assert r.status_code == 404
+
+
+def test_catalogo_dados_inclui_campos_video_youtube(client):
+    token = _token(client)
+    _insert_touro(client, brinco="YT",
+                  video_url="https://youtu.be/dQw4w9WgXcQ")
+    r = client.get(f"/c/{token}/dados").json["touros"][0]
+    assert r["video_kind"] == "youtube"
+    assert r["video_embed"].startswith("https://www.youtube-nocookie.com/embed/")
+    assert r["video_thumb"].startswith("https://img.youtube.com/vi/")
+    assert r["video_external"] == "https://youtu.be/dQw4w9WgXcQ"
+
+
+def test_catalogo_dados_sem_video(client):
+    token = _token(client)
+    _insert_touro(client, brinco="SV", video_url=None)
+    r = client.get(f"/c/{token}/dados").json["touros"][0]
+    assert r["video_kind"] == "none"
+    assert r["video_embed"] is None
+    assert r["video_thumb"] is None
+    assert r["video_external"] is None
