@@ -69,4 +69,20 @@ def normalize_video_url(url):
             'external_url': url,
         }
 
+    if _RE_DIRECT_VIDEO.match(url):
+        return {
+            'kind': 'video',
+            'embed_url': url,
+            'thumb_url': None,
+            'external_url': url,
+        }
+
+    if _RE_GENERIC_URL.match(url):
+        return {
+            'kind': 'external',
+            'embed_url': None,
+            'thumb_url': None,
+            'external_url': url,
+        }
+
     return _none()
