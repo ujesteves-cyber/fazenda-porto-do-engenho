@@ -35,5 +35,6 @@ def gerar_qr_data_uri(url: str, box_size: int = 6) -> str:
     img = qr.make_image(fill_color="black", back_color="white")
     buf = io.BytesIO()
     img.save(buf, format="PNG")
+    buf.seek(0)
     payload = base64.b64encode(buf.getvalue()).decode("ascii")
     return f"data:image/png;base64,{payload}"

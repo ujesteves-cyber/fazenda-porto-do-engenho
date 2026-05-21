@@ -1,3 +1,5 @@
+import pytest
+
 from revista.qrcode_util import gerar_qr_data_uri
 
 
@@ -17,6 +19,5 @@ def test_gerar_qr_tamanho_customizado():
 
 
 def test_gerar_qr_string_vazia_levanta():
-    import pytest
     with pytest.raises(ValueError):
         gerar_qr_data_uri("")
