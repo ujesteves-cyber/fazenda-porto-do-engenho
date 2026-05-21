@@ -86,3 +86,52 @@ def separar_destaques(
     destaques = [t for t in ordenados if (t.get("iciagen") or 0) >= threshold]
     grid = [t for t in ordenados if (t.get("iciagen") or 0) < threshold]
     return destaques, grid
+
+
+from flask import render_template
+
+from revista.qrcode_util import gerar_qr_data_uri
+
+
+def _enriquecer_touros(touros: list[dict]) -> list[dict]:
+    """Adiciona QR code (data URI) para cada touro com vídeo externo."""
+    for t in touros:
+        if t.get("video_external"):
+            t["qr"] = gerar_qr_data_uri(t["video_external"], box_size=5)
+        else:
+            t["qr"] = None
+    return touros
+
+
+def gerar_html_revista(safra: str = "M-N", ano: int = 2026) -> str:
+    """Renderiza o HTML completo da revista (todas as 24 páginas)."""
+    catalogo = buscar_catalogo()
+    touros = _enriquecer_touros(catalogo["touros"])
+    kpis = calcular_kpis(touros)
+    destaques, grid = separar_destaques(touros, threshold=12.80)
+
+    # Quebra o grid em páginas de 4 touros
+    grid_pages = [grid[i:i + 4] for i in range(0, len(grid), 4)]
+
+    # ICIA máximo do lote (para escala da barra de progresso)
+    icia_max = max((t.get("iciagen") or 0) for t in touros)
+
+    # QR do catálogo público (para página "como adquirir")
+    qr_catalogo = gerar_qr_data_uri(
+        "https://fazenda-porto-do-engenho.onrender.com/c/6hxS2x_IleLvNFX-",
+        box_size=6,
+    )
+
+    contexto = {
+        "safra": safra,
+        "ano": ano,
+        "touros": touros,
+        "kpis": kpis,
+        "destaques": destaques,
+        "grid_pages": grid_pages,
+        "icia_max": icia_max,
+        "qr_catalogo": qr_catalogo,
+        "top1": destaques[0] if destaques else None,
+    }
+
+    return render_template("revista/revista.html", **contexto)

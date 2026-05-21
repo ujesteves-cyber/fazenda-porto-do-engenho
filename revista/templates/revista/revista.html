@@ -1,0 +1,42 @@
+{% extends "revista/base.html" %}
+{% set titulo = "Catálogo de Touros · Safra " ~ safra %}
+
+{% block conteudo %}
+    {# Página 1 — capa #}
+    {% include "revista/capa.html" %}
+
+    {# Página 2 — sumário #}
+    {% include "revista/sumario.html" %}
+
+    {# Páginas 3-4 — A Fazenda #}
+    {% include "revista/fazenda.html" %}
+
+    {# Página 5 — Programa Genético #}
+    {% include "revista/programa_genetico.html" %}
+
+    {# Página 6 — Highlights #}
+    {% include "revista/highlights.html" %}
+
+    {# Páginas 7-13 — Top 7 destaques #}
+    {% for t in destaques %}
+        {% with t=t, num=loop.index, pg=6 + loop.index, icia_max=icia_max %}
+            {% include "revista/touro_destaque.html" %}
+        {% endwith %}
+    {% endfor %}
+
+    {# Páginas 14-21 — Grid 4 por página #}
+    {% for pg_touros in grid_pages %}
+        {% with touros=pg_touros, pg=13 + loop.index %}
+            {% include "revista/catalogo_grid.html" %}
+        {% endwith %}
+    {% endfor %}
+
+    {# Página 22 — Como adquirir #}
+    {% include "revista/como_adquirir.html" %}
+
+    {# Página 23 — Contato #}
+    {% include "revista/contato.html" %}
+
+    {# Página 24 — Contracapa #}
+    {% include "revista/contracapa.html" %}
+{% endblock %}
