@@ -1,0 +1,66 @@
+{# Highlights da Safra M-N — página 6 #}
+<div class="page">
+    <div class="page-header">
+        <img src="{{ url_for('static', filename='logo.jpg') }}" alt="">
+        <div class="pg-num">06</div>
+    </div>
+
+    <h1 class="section-title">Highlights da Safra {{ safra }}</h1>
+    <p class="section-subtitle">{{ kpis.total }} touros disponíveis · ordenados por ICIAGen</p>
+
+    <div class="kpi-grid">
+        <div class="kpi-box">
+            <div class="v">{{ kpis.total }}</div>
+            <div class="l">Touros no lote</div>
+        </div>
+        <div class="kpi-box">
+            <div class="v">{{ "%.1f"|format(kpis.iciagen_medio) }}</div>
+            <div class="l">ICIAGen Médio</div>
+        </div>
+        <div class="kpi-box">
+            <div class="v">R$ {{ "{:,.0f}".format(kpis.preco_medio).replace(",", ".") }}</div>
+            <div class="l">Preço Médio</div>
+        </div>
+        <div class="kpi-box">
+            <div class="v">{{ kpis.disponiveis }}</div>
+            <div class="l">Disponíveis</div>
+        </div>
+        <div class="kpi-box">
+            <div class="v">R$ {{ "{:,.0f}".format(kpis.preco_minimo).replace(",", ".") }}</div>
+            <div class="l">Menor preço</div>
+        </div>
+        <div class="kpi-box">
+            <div class="v">R$ {{ "{:,.0f}".format(kpis.preco_maximo).replace(",", ".") }}</div>
+            <div class="l">Maior preço</div>
+        </div>
+    </div>
+
+    <div class="destaque-1">
+        <div>
+            <div class="label">Topo da Safra</div>
+            <div class="brinco">{{ top1.brinco }}</div>
+            <p>Pai: {{ top1.pai }} · Avô materno: {{ top1.avo_materno }}</p>
+        </div>
+        <div style="text-align:right">
+            <div class="label">ICIAGen</div>
+            <div class="icia">{{ "%.2f"|format(top1.iciagen) }}</div>
+        </div>
+    </div>
+
+    <h3 style="margin-top:8mm;font-family:'Barlow Condensed';color:var(--red);text-transform:uppercase;letter-spacing:1.5px;font-size:14pt">
+        Touros mais usados como pai nesta safra
+    </h3>
+    <ul style="margin-top:4mm;list-style:none">
+    {% for pai, qtd in kpis.top_pais %}
+        <li style="display:flex;justify-content:space-between;padding:3mm 0;border-bottom:1px dashed var(--gray-light)">
+            <span style="font-family:'Barlow';font-weight:600">{{ pai }}</span>
+            <span style="font-family:'DM Mono';color:var(--red)">{{ qtd }} filhos</span>
+        </li>
+    {% endfor %}
+    </ul>
+
+    <div class="page-footer">
+        <span>Fazenda Porto do Engenho · Cariacica-ES</span>
+        <span>06</span>
+    </div>
+</div>
