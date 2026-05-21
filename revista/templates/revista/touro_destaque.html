@@ -1,0 +1,73 @@
+{# Touro destaque — 1 por página. Variáveis: t (touro), num (rank), pg (página), icia_max (escala) #}
+<div class="page">
+    <div class="page-header">
+        <img src="{{ url_for('static', filename='logo.jpg') }}" alt="">
+        <div class="pg-num">{{ "%02d"|format(pg) }}</div>
+    </div>
+
+    <p style="font-family:'Barlow Condensed';color:var(--gray);text-transform:uppercase;letter-spacing:2px;font-size:11pt">
+        Touro #{{ num }} da Safra · Destaque
+    </p>
+
+    <div class="touro-destaque">
+        <div>
+            <div class="thumb-wrap"
+                 {% if t.video_external %}onclick="abrirVideo('{{ t.video_embed }}')"{% endif %}>
+                <img class="thumb" src="{{ t.video_thumb }}" alt="{{ t.brinco }}">
+                {% if t.video_external %}<span class="play-icon">▶</span>{% endif %}
+                {% if t.qr %}
+                <div class="qr">
+                    <img src="{{ t.qr }}" alt="QR vídeo">
+                    <div class="qr-legend">aponte e assista</div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="genealogia">
+                <h4>Genealogia</h4>
+                <div class="row"><span>Pai (touro)</span><span><strong>{{ t.pai or '—' }}</strong></span></div>
+                <div class="row"><span>Avô materno</span><span><strong>{{ t.avo_materno or '—' }}</strong></span></div>
+                <div class="row"><span>Nascimento</span><span>{{ t.data_nasc or '—' }}</span></div>
+            </div>
+        </div>
+
+        <div>
+            <p class="label-top">Brinco</p>
+            <div class="brinco">{{ t.brinco }}</div>
+            <div class="bar"></div>
+
+            <div class="indices">
+                {% for lbl, val, mx, good in [
+                    ('ICIAGen', t.iciagen, icia_max, true),
+                    ('IDESM',   t.idesm,   30,       true),
+                    ('RMat',    t.rmat,    25,       true),
+                    ('IFRIG',   t.ifrig,   15,       true),
+                ] %}
+                <div class="indice-row">
+                    <span class="lbl">{{ lbl }}</span>
+                    <div class="bar-bg">
+                        <div class="bar-fill {% if good %}good{% endif %}"
+                             style="width: {{ ((val or 0) / mx * 100)|round(0) }}%"></div>
+                    </div>
+                    <span class="val">{{ "%.2f"|format(val or 0) }}</span>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="valor-card {% if t.vendido %}vendido{% endif %}">
+                {% if t.vendido %}
+                    <div class="v">VENDIDO</div>
+                    <div class="s">R$ {{ "{:,.0f}".format(t.preco).replace(",", ".") }}</div>
+                {% else %}
+                    <div class="v">R$ {{ "{:,.0f}".format(t.preco).replace(",", ".") }}</div>
+                    <div class="s">Disponível</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="page-footer">
+        <span>Fazenda Porto do Engenho · Cariacica-ES</span>
+        <span>{{ "%02d"|format(pg) }}</span>
+    </div>
+</div>

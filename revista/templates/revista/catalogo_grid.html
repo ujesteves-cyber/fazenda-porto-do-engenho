@@ -1,0 +1,45 @@
+{# Catálogo grid — 4 touros por página. Variáveis: touros (até 4), pg #}
+<div class="page">
+    <div class="page-header">
+        <img src="{{ url_for('static', filename='logo.jpg') }}" alt="">
+        <div class="pg-num">{{ "%02d"|format(pg) }}</div>
+    </div>
+
+    <h1 class="section-title">Catálogo Completo</h1>
+    <p class="section-subtitle">Os demais touros da safra · ordem por ICIAGen</p>
+
+    <div class="catalogo-grid">
+        {% for t in touros %}
+        <div class="touro-card {% if t.vendido %}vendido{% endif %}">
+            {% if t.vendido %}<span class="badge-vendido">VENDIDO</span>{% endif %}
+
+            <div style="position:relative"
+                 {% if t.video_external %}onclick="abrirVideo('{{ t.video_embed }}')"{% endif %}>
+                <img class="thumb-mini" src="{{ t.video_thumb }}" alt="">
+                {% if t.video_external %}<span class="play-mini">▶</span>{% endif %}
+            </div>
+
+            <div class="brinco">{{ t.brinco }}</div>
+
+            <div class="row-mini"><span class="l">ICIA</span><span class="v">{{ "%.2f"|format(t.iciagen or 0) }}</span></div>
+            <div class="row-mini"><span class="l">IDESM</span><span class="v">{{ "%.2f"|format(t.idesm or 0) }}</span></div>
+            <div class="row-mini"><span class="l">RMat</span><span class="v">{{ "%.2f"|format(t.rmat or 0) }}</span></div>
+            <div class="row-mini"><span class="l">IFRIG</span><span class="v">{{ "%.2f"|format(t.ifrig or 0) }}</span></div>
+
+            <div class="gen">Pai: {{ t.pai or '—' }}</div>
+            <div class="gen">Avô mat: {{ t.avo_materno or '—' }}</div>
+
+            <div class="preco">R$ {{ "{:,.0f}".format(t.preco or 0).replace(",", ".") }}</div>
+
+            {% if t.qr %}
+            <div class="qr-mini"><img src="{{ t.qr }}" alt=""></div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="page-footer">
+        <span>Fazenda Porto do Engenho · Cariacica-ES</span>
+        <span>{{ "%02d"|format(pg) }}</span>
+    </div>
+</div>
