@@ -1,0 +1,59 @@
+{# Como adquirir — página 22 #}
+<div class="page">
+    <div class="page-header">
+        <img src="{{ url_for('static', filename='logo.jpg') }}" alt="">
+        <div class="pg-num">22</div>
+    </div>
+
+    <h1 class="section-title">Como Adquirir</h1>
+    <p class="section-subtitle">Três passos simples</p>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8mm;margin-top:12mm">
+        <div style="background:var(--white);padding:8mm;border-top:4px solid var(--red)">
+            <div style="font-family:'DM Mono';color:var(--red);font-size:32pt;font-weight:600;line-height:1">01</div>
+            <h3 style="font-family:'Barlow Condensed';color:var(--black);text-transform:uppercase;font-size:14pt;margin:4mm 0">Escolha</h3>
+            <p style="font-size:10pt;line-height:1.5">
+                Veja o catálogo online e selecione os touros do seu interesse.
+                Confira o vídeo de cada um pelo QR code ou direto no site.
+            </p>
+        </div>
+
+        <div style="background:var(--white);padding:8mm;border-top:4px solid var(--red)">
+            <div style="font-family:'DM Mono';color:var(--red);font-size:32pt;font-weight:600;line-height:1">02</div>
+            <h3 style="font-family:'Barlow Condensed';color:var(--black);text-transform:uppercase;font-size:14pt;margin:4mm 0">Cote</h3>
+            <p style="font-size:10pt;line-height:1.5">
+                Gere um orçamento direto pelo catálogo online ou nos chame
+                no WhatsApp. Atendimento personalizado.
+            </p>
+        </div>
+
+        <div style="background:var(--white);padding:8mm;border-top:4px solid var(--red)">
+            <div style="font-family:'DM Mono';color:var(--red);font-size:32pt;font-weight:600;line-height:1">03</div>
+            <h3 style="font-family:'Barlow Condensed';color:var(--black);text-transform:uppercase;font-size:14pt;margin:4mm 0">Visite</h3>
+            <p style="font-size:10pt;line-height:1.5">
+                Agende uma visita à fazenda em Cariacica-ES e conheça os
+                animais pessoalmente. Documentação CEIP e genealogia
+                completa entregues com o animal.
+            </p>
+        </div>
+    </div>
+
+    <div style="margin-top:14mm;background:var(--black);color:var(--white);padding:8mm;text-align:center">
+        <div style="font-family:'Barlow Condensed';font-size:13pt;letter-spacing:2px;text-transform:uppercase;color:var(--red)">
+            Catálogo Online
+        </div>
+        <p style="font-family:'DM Mono';font-size:13pt;margin-top:3mm">
+            fazenda-porto-do-engenho.onrender.com/c/6hxS2x_IleLvNFX-
+        </p>
+        {% if qr_catalogo %}
+        <div style="margin-top:4mm;display:inline-block;background:var(--white);padding:3mm">
+            <img src="{{ qr_catalogo }}" style="width:25mm;height:25mm;display:block">
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="page-footer">
+        <span>Fazenda Porto do Engenho · Cariacica-ES</span>
+        <span>22</span>
+    </div>
+</div>
