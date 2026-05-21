@@ -19,11 +19,13 @@
         .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; }
         .card { background:#fff; border:1px solid #e5e5e5; border-radius:8px; padding:14px; }
         .card.sel { border-color:#D01B20; box-shadow:0 0 0 2px rgba(208,27,32,.15); }
-        .card.vendido { opacity:0.6; filter:grayscale(1); border-color:#bbb; position:relative; }
+        .card.vendido { border-color:#bbb; position:relative; }
+        .card.vendido > *:not(.badge-vendido) { opacity:0.55; filter:grayscale(1); }
         .card.vendido .card-preco { color:#999; font-weight:400; }
-        .badge-vendido { position:absolute; top:10px; right:10px; background:#666; color:#fff;
-                         padding:3px 8px; border-radius:3px; font-size:10px; font-weight:700;
-                         letter-spacing:0.5px; font-family:'Barlow Condensed',sans-serif; }
+        .badge-vendido { position:absolute; top:10px; right:10px; background:#1A1A1A; color:#fff;
+                         padding:4px 10px; border-radius:3px; font-size:11px; font-weight:700;
+                         letter-spacing:0.8px; font-family:'Barlow Condensed',sans-serif;
+                         box-shadow:0 2px 6px rgba(0,0,0,.2); z-index:2; }
         .card-video-thumb { position:relative; width:100%; aspect-ratio:16/9; background:#000;
                             border-radius:5px; overflow:hidden; margin-bottom:10px; cursor:pointer; }
         .card-video-thumb img { width:100%; height:100%; object-fit:cover; }
