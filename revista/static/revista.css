@@ -28,13 +28,14 @@ html, body {
 /* ── PAGE WRAPPER ─────────────────────────────────────────────── */
 .page {
     width: 210mm;
-    min-height: 297mm;
+    height: 297mm;
     padding: 16mm 16mm 14mm 16mm;
     margin: 0 auto 8mm auto;
     background: var(--cream);
     position: relative;
     page-break-after: always;
     overflow: hidden;
+    box-sizing: border-box;
 }
 .page:last-child { page-break-after: auto; }
 
