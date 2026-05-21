@@ -1,0 +1,675 @@
+/* ── Revista Catálogo de Touros — Porto do Engenho ─────────────── */
+/* Identidade visual idêntica ao site (Barlow + DM Mono + bordô D01B20) */
+
+@import url('https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700;800&family=DM+Mono:wght@400;500;600&display=swap');
+
+:root {
+    --red: #D01B20;
+    --black: #1A1A1A;
+    --cream: #F4F1EA;
+    --white: #FFFFFF;
+    --gray: #888888;
+    --gray-light: #E5E5E5;
+    --green: #1A7A3F;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+    font-family: 'Barlow', sans-serif;
+    background: var(--cream);
+    color: var(--black);
+    font-size: 11pt;
+    line-height: 1.4;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+/* ── PAGE WRAPPER ─────────────────────────────────────────────── */
+.page {
+    width: 210mm;
+    min-height: 297mm;
+    padding: 16mm 16mm 14mm 16mm;
+    margin: 0 auto 8mm auto;
+    background: var(--cream);
+    position: relative;
+    page-break-after: always;
+    overflow: hidden;
+}
+.page:last-child { page-break-after: auto; }
+
+/* ── HEADER + FOOTER ──────────────────────────────────────────── */
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 3px solid var(--red);
+    padding-bottom: 8px;
+    margin-bottom: 16px;
+}
+.page-header img { height: 32px; }
+.page-header .pg-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 10pt;
+    color: var(--gray);
+}
+
+.page-footer {
+    position: absolute;
+    bottom: 8mm;
+    left: 16mm;
+    right: 16mm;
+    border-top: 2px solid var(--red);
+    padding-top: 4px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 9pt;
+    color: var(--gray);
+}
+
+/* ── TITULOS ──────────────────────────────────────────────────── */
+.section-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 28pt;
+    font-weight: 700;
+    color: var(--red);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+}
+.section-title::after {
+    content: '';
+    display: block;
+    width: 60px;
+    height: 3px;
+    background: var(--red);
+    margin-top: 2px;
+}
+.section-subtitle {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13pt;
+    color: var(--gray);
+    margin-bottom: 16px;
+}
+
+/* ── CAPA ─────────────────────────────────────────────────────── */
+.capa {
+    width: 210mm;
+    height: 297mm;
+    background-size: cover;
+    background-position: center;
+    background-color: var(--black);
+    color: var(--white);
+    position: relative;
+    page-break-after: always;
+    overflow: hidden;
+}
+.capa::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(0,0,0,.15) 0%, rgba(0,0,0,.75) 100%);
+}
+.capa-content {
+    position: absolute;
+    bottom: 24mm;
+    left: 16mm;
+    right: 16mm;
+    z-index: 2;
+}
+.capa-edicao {
+    display: inline-block;
+    background: var(--red);
+    color: var(--white);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11pt;
+    font-weight: 700;
+    letter-spacing: 2px;
+    padding: 4px 12px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+}
+.capa h1 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 800;
+    font-size: 64pt;
+    line-height: 0.95;
+    letter-spacing: -1px;
+    text-transform: uppercase;
+}
+.capa .bar {
+    width: 100px;
+    height: 4px;
+    background: var(--red);
+    margin: 12px 0;
+}
+.capa h2 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 32pt;
+    font-weight: 600;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+}
+.capa-meta {
+    font-family: 'Barlow', sans-serif;
+    font-size: 11pt;
+    color: rgba(255,255,255,.85);
+    margin-top: 12px;
+    letter-spacing: 1px;
+}
+.capa-logo {
+    position: absolute;
+    top: 16mm;
+    right: 16mm;
+    height: 48px;
+    background: rgba(255,255,255,.95);
+    padding: 4px 8px;
+    border-radius: 4px;
+    z-index: 2;
+}
+
+/* ── SUMARIO ──────────────────────────────────────────────────── */
+.toc { list-style: none; padding: 0; margin-top: 8mm; }
+.toc li {
+    display: flex;
+    align-items: baseline;
+    padding: 8px 0;
+    border-bottom: 1px dashed var(--gray-light);
+    font-size: 12pt;
+}
+.toc li .num {
+    font-family: 'DM Mono', monospace;
+    font-weight: 600;
+    color: var(--red);
+    width: 32px;
+}
+.toc li .title { flex: 1; font-family: 'Barlow', sans-serif; }
+.toc li .pg {
+    font-family: 'DM Mono', monospace;
+    color: var(--gray);
+    font-size: 10pt;
+}
+
+/* ── FAZENDA (spread duplo) ───────────────────────────────────── */
+.fazenda-spread .lead {
+    font-size: 13pt;
+    line-height: 1.6;
+    font-style: italic;
+    color: var(--black);
+    border-left: 3px solid var(--red);
+    padding-left: 12px;
+    margin: 8mm 0;
+}
+.fazenda-spread p { margin-bottom: 12px; font-size: 11pt; line-height: 1.6; }
+.fazenda-spread .pull-quote {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 20pt;
+    color: var(--red);
+    text-transform: uppercase;
+    line-height: 1.1;
+    margin: 16px 0;
+}
+.fazenda-spread img.hero {
+    width: 100%;
+    height: 90mm;
+    object-fit: cover;
+    margin-bottom: 8mm;
+}
+
+/* ── PROGRAMA GENETICO (cards de índice) ──────────────────────── */
+.indices-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10mm;
+    margin-top: 8mm;
+}
+.indice-card {
+    background: var(--white);
+    border-left: 4px solid var(--red);
+    padding: 10mm 8mm;
+}
+.indice-card h3 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18pt;
+    color: var(--red);
+    text-transform: uppercase;
+}
+.indice-card .sigla {
+    font-family: 'DM Mono', monospace;
+    font-size: 11pt;
+    color: var(--gray);
+    margin-bottom: 6mm;
+}
+.indice-card p { font-size: 10pt; line-height: 1.5; }
+
+/* ── HIGHLIGHTS ───────────────────────────────────────────────── */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8mm;
+    margin: 8mm 0;
+}
+.kpi-box {
+    background: var(--white);
+    padding: 8mm 6mm;
+    border-top: 3px solid var(--red);
+    text-align: center;
+}
+.kpi-box .v {
+    font-family: 'DM Mono', monospace;
+    font-size: 28pt;
+    font-weight: 600;
+    color: var(--red);
+    line-height: 1;
+}
+.kpi-box .l {
+    font-family: 'Barlow', sans-serif;
+    font-size: 10pt;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 4mm;
+}
+.destaque-1 {
+    background: var(--black);
+    color: var(--white);
+    padding: 8mm;
+    margin-top: 8mm;
+    display: flex;
+    gap: 8mm;
+    align-items: center;
+}
+.destaque-1 .label {
+    font-family: 'Barlow Condensed', sans-serif;
+    color: var(--red);
+    font-size: 11pt;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+.destaque-1 .brinco {
+    font-family: 'DM Mono', monospace;
+    font-size: 24pt;
+    font-weight: 600;
+    margin: 4mm 0;
+}
+.destaque-1 .icia {
+    font-family: 'DM Mono', monospace;
+    font-size: 32pt;
+    color: var(--red);
+    font-weight: 600;
+}
+
+/* ── TOURO DESTAQUE (página inteira) ──────────────────────────── */
+.touro-destaque {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 8mm;
+    align-items: start;
+}
+.touro-destaque .label-top {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11pt;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+}
+.touro-destaque .brinco {
+    font-family: 'DM Mono', monospace;
+    font-size: 32pt;
+    font-weight: 600;
+    color: var(--red);
+    margin-top: 2mm;
+}
+.touro-destaque .bar {
+    width: 60px;
+    height: 3px;
+    background: var(--red);
+    margin: 4mm 0;
+}
+.touro-destaque .thumb {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: var(--black);
+    object-fit: cover;
+    position: relative;
+    cursor: pointer;
+}
+.touro-destaque .thumb-wrap { position: relative; }
+.touro-destaque .play-icon {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 56px; height: 56px;
+    background: rgba(208,27,32,.85);
+    color: var(--white);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24pt;
+    z-index: 2;
+    pointer-events: none;
+}
+.touro-destaque .qr {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    width: 20mm;
+    background: var(--white);
+    padding: 2mm;
+    z-index: 3;
+}
+.touro-destaque .qr img { width: 100%; display: block; }
+.touro-destaque .qr-legend {
+    font-family: 'Barlow', sans-serif;
+    font-size: 7pt;
+    color: var(--gray);
+    text-align: center;
+    margin-top: 1mm;
+}
+.touro-destaque .indices { display: flex; flex-direction: column; gap: 5mm; }
+.touro-destaque .indice-row {
+    display: grid;
+    grid-template-columns: 70px 1fr 56px;
+    align-items: center;
+    gap: 4mm;
+}
+.touro-destaque .indice-row .lbl {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 12pt;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.touro-destaque .indice-row .val {
+    font-family: 'DM Mono', monospace;
+    font-weight: 600;
+    font-size: 14pt;
+    color: var(--black);
+    text-align: right;
+}
+.touro-destaque .bar-bg {
+    height: 6px;
+    background: var(--gray-light);
+    position: relative;
+}
+.touro-destaque .bar-fill {
+    height: 100%;
+    background: var(--red);
+}
+.touro-destaque .bar-fill.good { background: var(--green); }
+.touro-destaque .genealogia {
+    margin-top: 8mm;
+    background: var(--white);
+    padding: 6mm;
+    border-left: 3px solid var(--gray-light);
+}
+.touro-destaque .genealogia h4 {
+    font-family: 'Barlow Condensed', sans-serif;
+    color: var(--gray);
+    font-size: 10pt;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 4mm;
+}
+.touro-destaque .genealogia .row {
+    display: flex;
+    justify-content: space-between;
+    padding: 2mm 0;
+    border-bottom: 1px dashed var(--gray-light);
+    font-size: 11pt;
+}
+.touro-destaque .genealogia .row:last-child { border-bottom: 0; }
+.touro-destaque .valor-card {
+    margin-top: 8mm;
+    padding: 8mm;
+    background: var(--red);
+    color: var(--white);
+    text-align: center;
+}
+.touro-destaque .valor-card.vendido {
+    background: var(--gray);
+}
+.touro-destaque .valor-card .v {
+    font-family: 'DM Mono', monospace;
+    font-size: 28pt;
+    font-weight: 600;
+}
+.touro-destaque .valor-card .s {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 11pt;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-top: 2mm;
+}
+
+/* ── CATALOGO GRID (4 por página) ─────────────────────────────── */
+.catalogo-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 6mm;
+    margin-top: 6mm;
+    height: calc(297mm - 16mm - 14mm - 60px);
+}
+.touro-card {
+    background: var(--white);
+    border-radius: 4px;
+    padding: 4mm;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+}
+.touro-card.vendido > *:not(.badge-vendido) {
+    opacity: 0.55;
+    filter: grayscale(1);
+}
+.touro-card .thumb-mini {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: var(--black);
+    object-fit: cover;
+    border-radius: 3px;
+    position: relative;
+}
+.touro-card .play-mini {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 32px; height: 32px;
+    background: rgba(208,27,32,.85);
+    color: var(--white);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14pt;
+    pointer-events: none;
+}
+.touro-card .brinco {
+    font-family: 'DM Mono', monospace;
+    font-weight: 600;
+    font-size: 12pt;
+    color: var(--red);
+    margin: 3mm 0 2mm 0;
+}
+.touro-card .row-mini {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9pt;
+    padding: 1mm 0;
+}
+.touro-card .row-mini .l { color: var(--gray); text-transform: uppercase; letter-spacing: 0.5px; }
+.touro-card .row-mini .v { font-family: 'DM Mono', monospace; font-weight: 600; }
+.touro-card .gen {
+    font-size: 8pt;
+    color: var(--gray);
+    margin-top: 2mm;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.touro-card .preco {
+    font-family: 'DM Mono', monospace;
+    font-size: 12pt;
+    font-weight: 600;
+    color: var(--red);
+    margin-top: auto;
+    padding-top: 2mm;
+    border-top: 1px solid var(--gray-light);
+}
+.touro-card .qr-mini {
+    position: absolute;
+    bottom: 4mm;
+    right: 4mm;
+    width: 12mm;
+    height: 12mm;
+    background: var(--white);
+    padding: 1mm;
+    border: 1px solid var(--gray-light);
+    z-index: 3;
+}
+.touro-card .qr-mini img { width: 100%; height: 100%; display: block; }
+.badge-vendido {
+    position: absolute;
+    top: 6mm;
+    right: 6mm;
+    background: var(--black);
+    color: var(--white);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 9pt;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    padding: 3px 8px;
+    border-radius: 2px;
+    z-index: 4;
+    box-shadow: 0 2px 4px rgba(0,0,0,.15);
+}
+
+/* ── CONTATO ──────────────────────────────────────────────────── */
+.contato-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; margin-top: 8mm; }
+.contato-block h4 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14pt;
+    color: var(--red);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 4mm;
+}
+.contato-block p { font-size: 11pt; line-height: 1.6; }
+.contato-block .mono { font-family: 'DM Mono', monospace; font-weight: 600; }
+
+/* ── CONTRACAPA ───────────────────────────────────────────────── */
+.contracapa {
+    width: 210mm;
+    height: 297mm;
+    background-size: cover;
+    background-position: center;
+    background-color: var(--black);
+    color: var(--white);
+    position: relative;
+    text-align: center;
+}
+.contracapa::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(0,0,0,.4), rgba(0,0,0,.85));
+}
+.contracapa-content {
+    position: relative;
+    z-index: 2;
+    padding-top: 100mm;
+}
+.contracapa img {
+    height: 80px;
+    background: rgba(255,255,255,.95);
+    padding: 6px 10px;
+    border-radius: 4px;
+}
+.contracapa .tagline {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 24pt;
+    text-transform: uppercase;
+    letter-spacing: 4px;
+    margin-top: 20mm;
+    color: var(--white);
+}
+.contracapa .tagline .red { color: var(--red); }
+
+/* ── BOTOES WEB (no-print) ────────────────────────────────────── */
+.web-controls {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 100;
+    display: flex;
+    gap: 8px;
+}
+.web-controls a, .web-controls button {
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 700;
+    font-size: 12pt;
+    text-decoration: none;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.web-controls .btn-pdf { background: var(--red); color: var(--white); }
+.web-controls .btn-back { background: var(--black); color: var(--white); }
+
+/* ── MODAL VIDEO (web) ────────────────────────────────────────── */
+.video-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.8);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+.video-modal.open { display: flex; }
+.video-modal .frame {
+    width: 100%;
+    max-width: 960px;
+    aspect-ratio: 16 / 9;
+    background: var(--black);
+}
+.video-modal iframe { width: 100%; height: 100%; border: 0; }
+.video-modal .close {
+    position: absolute;
+    top: 24px;
+    right: 24px;
+    background: var(--red);
+    color: var(--white);
+    border: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    font-size: 18pt;
+    cursor: pointer;
+}
+
+/* ── PRINT MODE ───────────────────────────────────────────────── */
+@page { size: A4 portrait; margin: 0; }
+
+@media print {
+    body { background: var(--white); }
+    .page, .capa, .contracapa { margin: 0; box-shadow: none; }
+    .web-controls, .video-modal { display: none !important; }
+    .qr, .qr-mini { display: block !important; }  /* QR só no PDF */
+}
+
+@media screen {
+    body { background: #DDD; padding: 16px 0; }
+    .page, .capa, .contracapa {
+        box-shadow: 0 4px 12px rgba(0,0,0,.15);
+    }
+    .qr, .qr-mini { display: none; }  /* sem QR na web */
+}
