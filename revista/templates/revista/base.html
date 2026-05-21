@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ titulo|default('Catálogo de Touros') }} · Porto do Engenho</title>
+    <link rel="stylesheet" href="{{ url_for('revista_bp.static', filename='revista.css') }}">
+</head>
+<body>
+    {% block controls %}
+    <div class="web-controls">
+        <a href="/" class="btn-back">VOLTAR AO SITE</a>
+        <a href="{{ url_for('revista_bp.baixar_pdf', safra=safra) }}" class="btn-pdf">BAIXAR PDF</a>
+    </div>
+    {% endblock %}
+
+    {% block conteudo %}{% endblock %}
+
+    {% block modal %}
+    <div class="video-modal" id="videoModal">
+        <button class="close" onclick="fecharVideo()">&times;</button>
+        <div class="frame"><iframe id="videoFrame" allow="autoplay; encrypted-media"></iframe></div>
+    </div>
+    {% endblock %}
+
+    <script>
+        function abrirVideo(url) {
+            document.getElementById('videoFrame').src = url + '?autoplay=1';
+            document.getElementById('videoModal').classList.add('open');
+        }
+        function fecharVideo() {
+            document.getElementById('videoModal').classList.remove('open');
+            document.getElementById('videoFrame').src = '';
+        }
+        document.getElementById('videoModal').addEventListener('click', (e) => {
+            if (e.target.id === 'videoModal') fecharVideo();
+        });
+    </script>
+</body>
+</html>

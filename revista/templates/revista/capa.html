@@ -1,0 +1,19 @@
+{# Capa — página 1 da revista #}
+<div class="capa" style="background-image: url('{{ url_for('revista_bp.static', filename='capa_hero.jpg') }}');">
+    <img src="{{ url_for('static', filename='logo.jpg') }}" alt="Porto do Engenho" class="capa-logo">
+
+    <div class="capa-content">
+        <span class="capa-edicao">Edição {{ ano }}</span>
+
+        <h1>Catálogo<br>de Touros</h1>
+
+        <div class="bar"></div>
+
+        <h2>Safra {{ safra }}</h2>
+
+        <p class="capa-meta">
+            Fazenda Porto do Engenho · Nelore Provado · Cariacica-ES<br>
+            Rebanho 167 · CIA de Melhoramento
+        </p>
+    </div>
+</div>
