@@ -449,19 +449,24 @@ html, body {
     display: grid;
     grid-template-columns: 1fr 1fr;
     grid-template-rows: 1fr 1fr;
-    gap: 6mm;
-    margin-top: 6mm;
-    height: calc(297mm - 16mm - 14mm - 60px);
+    gap: 5mm;
+    margin-top: 4mm;
+    /* desconta padding (16+14mm) + header (~22mm) + section-title+subtitle (~28mm) + footer reserve (~12mm) */
+    height: calc(297mm - 16mm - 14mm - 22mm - 28mm - 12mm);
 }
+.catalogo-grid + .page-footer,
+.page:has(.catalogo-grid) .section-title { font-size: 22pt; }
+.page:has(.catalogo-grid) .section-subtitle { font-size: 11pt; margin-bottom: 8px; }
 .touro-card {
     background: var(--white);
     border-radius: 4px;
-    padding: 4mm;
+    padding: 3mm;
     box-shadow: 0 1px 2px rgba(0,0,0,.06);
     display: flex;
     flex-direction: column;
     position: relative;
     overflow: hidden;
+    min-height: 0;
 }
 .touro-card.vendido > *:not(.badge-vendido) {
     opacity: 0.55;
@@ -492,15 +497,15 @@ html, body {
 .touro-card .brinco {
     font-family: 'DM Mono', monospace;
     font-weight: 600;
-    font-size: 12pt;
+    font-size: 11pt;
     color: var(--red);
-    margin: 3mm 0 2mm 0;
+    margin: 2mm 0 1mm 0;
 }
 .touro-card .row-mini {
     display: flex;
     justify-content: space-between;
-    font-size: 9pt;
-    padding: 1mm 0;
+    font-size: 8.5pt;
+    padding: 0.5mm 0;
 }
 .touro-card .row-mini .l { color: var(--gray); text-transform: uppercase; letter-spacing: 0.5px; }
 .touro-card .row-mini .v { font-family: 'DM Mono', monospace; font-weight: 600; }
