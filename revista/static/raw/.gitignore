@@ -1,0 +1,5 @@
+# Ignore raw photos (large originals, kept locally)
+*.jpg
+*.jpeg
+*.png
+!.gitignore

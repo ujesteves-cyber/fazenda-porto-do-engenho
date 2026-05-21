@@ -1,0 +1,1 @@
+git add revista/static/capa_hero.jpg revista/static/fazenda_pano.jpg revista/static/contracapa_bg.jpg revista/static/nelore_close.jpg revista/static/raw/.gitignore revista/data/preview/.gitignore && git status -s
