@@ -94,6 +94,9 @@ load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '.env'), ov
 app = Flask(__name__)
 app.secret_key = os.getenv('SECRET_KEY', 'dev-secret-key-change-me')
 
+from revista.routes import revista_bp
+app.register_blueprint(revista_bp, url_prefix="/revista")
+
 # Sessão persistente: usuário fica logado por 365 dias após cada login,
 # mesmo após fechar o navegador. Sai quando clica em "Sair" ou expira.
 _IS_DEV = os.getenv('FLASK_ENV') == 'development'
