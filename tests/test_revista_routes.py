@@ -57,13 +57,38 @@ def test_rota_revista_safra_inexistente(client):
     assert r.status_code in (404, 200)
 
 
-def test_rota_revista_pdf_download(client):
-    """A rota de download de PDF retorna o arquivo se existir."""
-    pdf_dir = Path("revista/data")
-    pdf_dir.mkdir(parents=True, exist_ok=True)
-    pdf_file = pdf_dir / "Catalogo_Porto_Engenho_Safra_M-N.pdf"
-    if not pdf_file.exists():
-        pdf_file.write_bytes(b"%PDF-1.4\n%fake\n")
+def test_rota_revista_pdf_serve_cache_quando_disponivel(client, monkeypatch):
+    """Quando há cache em memória, o PDF é servido sem chamar Playwright."""
+    from revista import routes
+    routes._cache_clear()
+    routes._cache_set("M-N", b"%PDF-1.4\n%cached fake\n")
     r = client.get("/revista/M-N/pdf")
     assert r.status_code == 200
     assert r.content_type == "application/pdf"
+    assert b"cached" in r.data
+    routes._cache_clear()
+
+
+def test_rota_revista_pdf_force_ignora_cache(client, monkeypatch):
+    """force=1 deve ignorar cache e tentar regerar (Playwright)."""
+    from revista import routes
+    routes._cache_clear()
+    routes._cache_set("M-N", b"%PDF-1.4\n%stale\n")
+
+    # Stub: substitui gerar_pdf_bytes pra não chamar Chromium real
+    chamou = {"foi": False}
+    def fake_gerar(url, timeout_ms=90000):
+        chamou["foi"] = True
+        return b"%PDF-1.4\n%fresh\n"
+    monkeypatch.setattr("revista.pdf.gerar_pdf_bytes", fake_gerar)
+
+    r = client.get("/revista/M-N/pdf?force=1")
+    assert r.status_code == 200
+    assert b"fresh" in r.data
+    assert chamou["foi"] is True
+    routes._cache_clear()
+
+
+def test_rota_revista_pdf_safra_inexistente(client):
+    r = client.get("/revista/X-Y/pdf")
+    assert r.status_code == 404

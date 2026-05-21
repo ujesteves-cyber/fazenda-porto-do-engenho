@@ -1,0 +1,35 @@
+# Render Blueprint — Fazenda Porto do Engenho
+# https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: fazenda-porto-do-engenho
+    runtime: python
+    plan: starter  # ajustar para `free` se quiser, mas Playwright pode ter OOM
+    region: oregon
+    branch: master
+    autoDeploy: true
+
+    buildCommand: |
+      pip install --upgrade pip
+      pip install -r requirements.txt
+      # Instala Chromium do Playwright + dependências de sistema (libs do Linux).
+      # Adiciona ~150MB ao build mas é necessário pra geração de PDF on-demand.
+      python -m playwright install --with-deps chromium
+
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: PLAYWRIGHT_BROWSERS_PATH
+        value: /opt/render/.cache/ms-playwright
+
+    disk:
+      name: data
+      mountPath: /app/data
+      sizeGB: 1

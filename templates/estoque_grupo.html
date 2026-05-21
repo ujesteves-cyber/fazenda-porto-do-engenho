@@ -40,6 +40,15 @@
     <div style="flex:1"></div>
     <button class="btn btn-black btn-sm" onclick="document.getElementById('importModal').style.display='flex'">Importar Planilha</button>
     <a id="btnCatalogo" href="#" target="_blank" class="btn btn-red btn-sm">Gerar Catálogo</a>
+    <a id="btnRevistaWeb" href="#" target="_blank" class="btn btn-outline btn-sm" style="display:none"
+       title="Abre a revista digital da safra em uma página web (dados atualizam automaticamente)">
+       Ver Revista
+    </a>
+    <button id="btnRevistaPdf" type="button" class="btn btn-black btn-sm" style="display:none"
+            onclick="baixarRevistaPdf()"
+            title="Gera o PDF da revista com os dados mais recentes (~30s na primeira vez)">
+       Baixar Revista PDF
+    </button>
 </div>
 
 <!-- Table -->
@@ -263,6 +272,59 @@ function renderTouros() {
 
 document.getElementById('btnCatalogo').href = `/estoque/${GRUPO_ID}/catalogo`;
 
+// Mapeia nome do grupo para slug da revista. À medida que cada nova safra
+// receber uma revista publicada, adicionar entrada aqui e em revista/routes.py.
+const REVISTA_SAFRAS = {
+    'safra m - n': 'M-N',
+    'safra m-n':   'M-N',
+};
+
+function _configurarBotoesRevista(nomeGrupo) {
+    const slug = REVISTA_SAFRAS[(nomeGrupo || '').trim().toLowerCase()];
+    const btnWeb = document.getElementById('btnRevistaWeb');
+    const btnPdf = document.getElementById('btnRevistaPdf');
+    if (!slug) {
+        btnWeb.style.display = 'none';
+        btnPdf.style.display = 'none';
+        return;
+    }
+    btnWeb.href = `/revista/${slug}`;
+    btnWeb.style.display = '';
+    btnPdf.dataset.safra = slug;
+    btnPdf.style.display = '';
+}
+
+async function baixarRevistaPdf() {
+    const btn = document.getElementById('btnRevistaPdf');
+    const safra = btn.dataset.safra;
+    if (!safra) return;
+    const original = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Gerando... (~30s)';
+    try {
+        const r = await fetch(`/revista/${safra}/pdf?force=1`);
+        if (!r.ok) {
+            const msg = await r.text();
+            alert('Falha ao gerar PDF:\n' + msg);
+            return;
+        }
+        const blob = await r.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Catalogo_Porto_Engenho_Safra_${safra}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    } catch (e) {
+        alert('Erro inesperado: ' + e.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = original;
+    }
+}
+
 function fecharModal(id) { document.getElementById(id).style.display = 'none'; }
 
 async function loadGrupo() {
@@ -276,6 +338,7 @@ async function loadGrupo() {
 
     document.getElementById('grupoNome').textContent = data.grupo.nome;
     document.title = `${data.grupo.nome} – Porto do Engenho`;
+    _configurarBotoesRevista(data.grupo.nome);
 
     const k = data.kpis;
     document.getElementById('gkDisp').textContent = k.disp;
