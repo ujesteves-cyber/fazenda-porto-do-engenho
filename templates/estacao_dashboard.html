@@ -1,0 +1,394 @@
+{% extends "estacao_base.html" %}
+
+{% block estacao %}
+<div id="dashAvisos"></div>
+
+<div class="est-secao">Reprodução</div>
+<div class="kpi-grid est-kpis" id="kpisRepro"></div>
+
+<div class="est-secao">Custos</div>
+<div class="kpi-grid est-kpis" id="kpisCusto"></div>
+
+<div class="grid-2">
+    <div class="panel">
+        <div class="panel-header"><h2>Prenhez por rodada de IATF</h2></div>
+        <div class="panel-body">
+            <div class="est-grafico"><canvas id="gRodadas" role="img" aria-label="Taxa de prenhez por rodada de IATF, comparada com a meta"></canvas></div>
+            <p class="est-nota">Taxa = prenhes ÷ diagnosticadas (P + V). Quem ainda não tem DG fica fora da taxa.</p>
+        </div>
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>Situação das matrizes aptas</h2></div>
+        <div class="panel-body">
+            <div class="est-medidor" id="medidor"></div>
+            <div class="est-segmentos" id="segmentos" role="img"></div>
+            <div class="est-legenda" id="legendaSituacao"></div>
+        </div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="panel">
+        <div class="panel-header"><h2>Resultado por rodada</h2></div>
+        <div class="panel-body est-rolagem">
+            <table class="data-table est-tabela">
+                <thead><tr><th>Rodada</th><th class="num">Expostas</th><th class="num">Diagn.</th><th class="num">Prenhes</th>
+                    <th class="num">Vazias</th><th class="num">Aguard. DG</th><th class="num">Taxa</th><th class="num">Meta</th></tr></thead>
+                <tbody id="tRodadas"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>Detalhe da situação</h2></div>
+        <div class="panel-body est-rolagem">
+            <table class="data-table est-tabela">
+                <thead><tr><th>Situação</th><th class="num">Matrizes</th><th class="num">% das aptas</th></tr></thead>
+                <tbody id="tSituacao"></tbody>
+            </table>
+            <p class="est-nota" id="acumulada"></p>
+        </div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="panel">
+        <div class="panel-header"><h2>Próximos manejos</h2><a href="/estacao/agenda" class="btn btn-outline btn-sm">Agenda completa</a></div>
+        <div class="panel-body est-rolagem">
+            <table class="data-table est-tabela est-agenda">
+                <thead><tr><th>Data</th><th>Lote</th><th>Manejo</th><th class="num">Animais</th><th>Quando</th></tr></thead>
+                <tbody id="tProximos"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>Partos previstos por mês</h2></div>
+        <div class="panel-body">
+            <div class="est-grafico"><canvas id="gPartos" role="img" aria-label="Partos previstos por mês, por origem da prenhez"></canvas></div>
+            <p class="est-nota" id="notaPartos"></p>
+        </div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="panel">
+        <div class="panel-header"><h2>Por categoria</h2></div>
+        <div class="panel-body est-rolagem">
+            <table class="data-table est-tabela">
+                <thead><tr><th>Categoria</th><th class="num">Aptas</th><th class="num">IAs R1</th><th class="num">Taxa R1</th>
+                    <th class="num">Taxa IATF</th><th class="num">Prenhes</th><th class="num">Acum.</th></tr></thead>
+                <tbody id="tCategoria"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>Por lote de IATF</h2></div>
+        <div class="panel-body est-rolagem">
+            <table class="data-table est-tabela">
+                <thead><tr><th>Lote</th><th class="num">Aptas</th><th class="num">IAs R1</th><th class="num">Taxa R1</th>
+                    <th class="num">Taxa IATF</th><th class="num">Prenhes</th><th class="num">Acum.</th></tr></thead>
+                <tbody id="tLote"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-header"><h2>Custos da estação</h2><a href="/estacao/custos" class="btn btn-outline btn-sm">Notas e protocolo</a></div>
+    <div class="panel-body">
+        <div class="grid-2">
+            <div>
+                <div class="est-grafico" id="caixaCustos"><canvas id="gCustos" role="img" aria-label="Custo previsto, apropriado e lançado por categoria"></canvas></div>
+            </div>
+            <div class="est-rolagem">
+                <table class="data-table est-tabela">
+                    <thead><tr><th>Categoria</th><th class="num">Previsto</th><th class="num">Apropriado</th><th class="num">Lançado</th></tr></thead>
+                    <tbody id="tCustos"></tbody>
+                </table>
+                <p class="est-nota">Previsto = orçamento pelas premissas. Apropriado = o que já foi feito × preço unitário. Lançado = notas.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-header"><h2>Por touro: resultado e sêmen</h2><a href="/estacao/semen" class="btn btn-outline btn-sm">Estoque de sêmen</a></div>
+    <div class="panel-body est-rolagem">
+        <table class="data-table est-tabela">
+            <thead><tr><th>Touro</th><th class="num">No plano</th><th class="num">Doses IATF</th><th class="num">Diagn.</th><th class="num">Prenhes</th>
+                <th class="num">Taxa IATF</th><th class="num">Prenhezes TE</th><th class="num">Saldo</th><th class="num">Comprar</th>
+                <th class="num">R$/dose</th><th class="num">Custo do sêmen</th><th class="num">Sêmen/prenhez</th><th>Alerta</th></tr></thead>
+            <tbody id="tTouros"></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="panel">
+        <div class="panel-header"><h2>Por inseminador</h2></div>
+        <div class="panel-body est-rolagem">
+            <table class="data-table est-tabela">
+                <thead><tr><th>Inseminador</th><th class="num">IAs</th><th class="num">Diagn.</th><th class="num">Prenhes</th><th class="num">Taxa</th><th class="num">% das IAs</th></tr></thead>
+                <tbody id="tInseminador"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>TE por doadora</h2><a href="/estacao/te" class="btn btn-outline btn-sm">Lançar TE</a></div>
+        <div class="panel-body est-rolagem">
+            <table class="data-table est-tabela">
+                <thead><tr><th>Doadora</th><th class="num">Aspir.</th><th class="num">Embriões</th><th class="num">Emb./asp.</th>
+                    <th class="num">Transf.</th><th class="num">Prenhezes</th><th class="num">Taxa TE</th><th class="num">Congel.</th><th>Touros planejados</th></tr></thead>
+                <tbody id="tDoadoras"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block estacao_scripts %}
+<script>
+const { esc, pct, num, brl, data } = EST;
+
+function kpi(rotulo, valor, sub, classe) {
+    return `<div class="kpi-card ${classe || 'neutro'}"><div class="kpi-label">${esc(rotulo)}</div>
+        <div class="kpi-value">${valor}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ''}</div>`;
+}
+function vazio(colunas, texto) {
+    return `<tr><td colspan="${colunas}" style="text-align:center;color:var(--gray40);padding:24px">${esc(texto)}</td></tr>`;
+}
+function semaforo(taxa, meta) {
+    if (taxa === null || taxa === undefined) return 'neutro';
+    return taxa >= meta ? 'green' : '';
+}
+
+/* Linha de referência (meta) e valor no topo das colunas */
+const pluginMeta = {
+    id: 'meta',
+    afterDatasetsDraw(chart, _args, o) {
+        if (o.valor === undefined) return;
+        const { ctx, chartArea: { left, right }, scales: { y } } = chart;
+        const yy = y.getPixelForValue(o.valor);
+        ctx.save();
+        ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = EST.cores.eixo;
+        ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(right, yy); ctx.stroke();
+        ctx.setLineDash([]); ctx.fillStyle = EST.cores.eixo; ctx.font = "600 12px Barlow, sans-serif";
+        ctx.textAlign = 'right'; ctx.fillText(o.rotulo, right, yy - 6);
+        ctx.restore();
+    }
+};
+const pluginValores = {
+    id: 'valores',
+    afterDatasetsDraw(chart, _args, o) {
+        if (!o.formato) return;
+        const { ctx } = chart;
+        ctx.save();
+        ctx.fillStyle = EST.cores.tinta; ctx.font = "500 12px 'DM Mono', monospace"; ctx.textAlign = 'center';
+        chart.getDatasetMeta(0).data.forEach((barra, i) => {
+            const v = chart.data.datasets[0].data[i];
+            if (v !== null && v !== undefined) ctx.fillText(o.formato(v), barra.x, barra.y - 6);
+        });
+        ctx.restore();
+    }
+};
+
+function desenhar(d) {
+    const k = d.kpis, m = d.metas, c = d.custos, ind = c.indicadores;
+
+    /* Avisos do que falta para os números ficarem completos */
+    const avisos = [];
+    if (k.dg_atrasados) avisos.push(`<strong>${k.dg_atrasados}</strong> matriz(es) com DG atrasado (mais de 30 dias da IA sem P ou V). <a href="/estacao/iatf?pendencia=atrasado">Lançar DG</a>`);
+    if (k.dg_te_atrasados) avisos.push(`<strong>${k.dg_te_atrasados}</strong> receptora(s) com DG de TE atrasado. <a href="/estacao/te">Ver TE</a>`);
+    const pend = c.precos_pendentes;
+    if (pend.touros_sem_preco.length) avisos.push(`Sêmen usado sem preço por dose: ${pend.touros_sem_preco.map(esc).join(', ')}. O custo de sêmen está subestimado. <a href="/estacao/semen">Informar preços</a>`);
+    if (pend.unitarios_sem_valor.length) avisos.push(`Custos unitários ainda zerados nos parâmetros: ${pend.unitarios_sem_valor.map(esc).join('; ')}. <a href="/estacao/config">Preencher</a>`);
+    document.getElementById('dashAvisos').innerHTML = avisos.length
+        ? `<div class="est-aviso"><strong>Atenção</strong><ul>${avisos.map(a => `<li>${a}</li>`).join('')}</ul></div>` : '';
+
+    document.getElementById('kpisRepro').innerHTML = [
+        kpi('Matrizes aptas', num(k.aptas), `de ${num(k.matrizes)} matrizes`),
+        kpi('Inseminadas na R1', num(k.inseminadas_r1), `${pct(k.pct_inseminadas_r1)} das aptas`),
+        kpi('Prenhez R1', pct(k.taxa_r1), `meta ${pct(m.meta_rodada, 0)}`, semaforo(k.taxa_r1, m.meta_rodada)),
+        kpi('Prenhez R2', pct(k.taxa_r2), `meta ${pct(m.meta_rodada, 0)}`, semaforo(k.taxa_r2, m.meta_rodada)),
+        kpi('Prenhez R3', pct(k.taxa_r3), `meta ${pct(m.meta_rodada, 0)}`, semaforo(k.taxa_r3, m.meta_rodada)),
+        kpi('Matrizes prenhes', num(k.prenhes), `${pct(k.acumulada)} das aptas · meta ${pct(m.meta_final, 0)}`, 'green'),
+        kpi('Aguardando DG', num(k.aguardando_dg), k.dg_atrasados ? `${k.dg_atrasados} atrasado(s)` : 'nenhum atrasado', k.dg_atrasados ? 'alerta' : 'neutro'),
+        kpi('Total de IAs', num(k.total_ias), `${num(k.servicos_por_concepcao, 2)} IAs por prenhez`),
+        kpi('Não inseminadas', num(k.nao_inseminadas), 'aptas sem IA'),
+        kpi('Perdas gestacionais', num(k.perdas + k.perdas_te), `${k.perdas} IATF · ${k.perdas_te} TE`),
+        kpi('Aspirações (OPU)', num(k.aspiracoes), `${num(k.embrioes)} embriões · ${num(k.estoque_embrioes)} congelados em estoque`),
+        kpi('Prenhez TE', pct(k.taxa_te), `${k.prenhes_te} de ${k.tes} TE · meta ${pct(m.meta_te, 0)}`, semaforo(k.taxa_te, m.meta_te)),
+    ].join('');
+
+    document.getElementById('kpisCusto').innerHTML = [
+        kpi('Custo por prenhez', brl(k.custo_prenhez), `pelo lançado: ${brl(k.custo_prenhez_lancado)}`, ''),
+        kpi('Custo apropriado', brl(k.custo_apropriado, 0), `lançado ${brl(k.custo_lancado, 0)} · previsto ${brl(k.custo_previsto, 0)}`, ''),
+        kpi('Custo por IA', brl(k.custo_por_ia), 'IATF: sêmen + protocolo + serviços'),
+        kpi('Protocolo por vaca', brl(k.custo_protocolo_vaca), `novilha ${brl(k.custo_protocolo_novilha)} · receptora ${brl(k.custo_protocolo_receptora)}`),
+        kpi('Sêmen por IA', brl(k.custo_semen_por_ia), `${num(d.semen_total.com_preco)} de ${num(d.semen_total.touros)} touros com preço`),
+        kpi('Custo por prenhez TE', brl(ind.custo_prenhez_te), `${brl(ind.custo_te, 0)} em ${ind.prenhes_te} prenhez(es)`),
+    ].join('');
+
+    /* Prenhez por rodada */
+    const iatf = d.rodadas.filter(r => /^r\d$/.test(r.chave));
+    new Chart(document.getElementById('gRodadas'), {
+        type: 'bar',
+        data: {
+            labels: iatf.map(r => [r.rodada, r.diagnosticadas ? `${r.prenhes} de ${r.diagnosticadas} DGs` : 'sem DG ainda']),
+            datasets: [{ data: iatf.map(r => r.taxa === null ? null : r.taxa * 100),
+                         backgroundColor: EST.cores.tinta, maxBarThickness: 24,
+                         borderRadius: { topLeft: 4, topRight: 4 } }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18 } },
+            scales: EST.eixos({ max: 100, ticks: { color: EST.cores.eixo, callback: v => v + '%' } }),
+            plugins: {
+                meta: { valor: m.meta_rodada * 100, rotulo: `Meta ${pct(m.meta_rodada, 0)}` },
+                valores: { formato: v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%' },
+                tooltip: { callbacks: {
+                    title: itens => iatf[itens[0].dataIndex].rodada,
+                    label: ctx => { const r = iatf[ctx.dataIndex];
+                        return [`Prenhez: ${pct(r.taxa)}`, `${r.prenhes} prenhes de ${r.diagnosticadas} diagnosticadas`,
+                                `${r.aguardando} aguardando DG`, `Meta: ${pct(r.meta, 0)}`]; } } }
+            }
+        },
+        plugins: [pluginMeta, pluginValores]
+    });
+
+    /* Prenhez acumulada (medidor) e situação (barra segmentada) */
+    const acum = k.acumulada || 0;
+    document.getElementById('medidor').innerHTML = `
+        <div class="topo"><span class="est-rotulo" style="margin:0">Prenhez acumulada (prenhes ÷ aptas)</span>
+            <span class="valor">${pct(k.acumulada)}</span></div>
+        <div class="trilho" role="img" aria-label="Prenhez acumulada ${pct(k.acumulada)}; meta IATF ${pct(m.meta_iatf, 0)}; meta final ${pct(m.meta_final, 0)}">
+            <div class="cheio" style="width:${Math.min(100, acum * 100)}%"></div>
+            <div class="marca" style="left:${m.meta_iatf * 100}%"></div>
+            <div class="marca" style="left:${m.meta_final * 100}%"></div>
+        </div>
+        <div class="marcas"><span class="fim" style="left:${m.meta_iatf * 100 - 1}%">Meta IATF ${pct(m.meta_iatf, 0)}</span>
+            <span class="${m.meta_final > 0.9 ? 'fim' : ''}" style="left:${Math.min(100, m.meta_final * 100 + (m.meta_final > 0.9 ? 0 : 5))}%">Final ${pct(m.meta_final, 0)}</span></div>`;
+
+    const grupos = [
+        { chave: 'prenhe', nome: 'Prenhe', cor: '#1A7A3F' },
+        { chave: 'aguardando', nome: 'Aguardando DG', cor: '#E6A817', escuro: true },
+        { chave: 'vazia', nome: 'Vazia', cor: '#D01B20' },
+        { chave: 'perda', nome: 'Perda gestacional', cor: '#1A1A1A' },
+        { chave: 'pendente', nome: 'Não inseminada', cor: '#B5B5B5', escuro: true },
+    ].map(g => ({ ...g, n: d.situacao.filter(s => s.grupo === g.chave).reduce((t, s) => t + s.matrizes, 0) }));
+    const totalApt = grupos.reduce((t, g) => t + g.n, 0) || 1;
+    const seg = document.getElementById('segmentos');
+    seg.setAttribute('aria-label', grupos.map(g => `${g.nome}: ${g.n} (${pct(g.n / totalApt)})`).join('; '));
+    seg.innerHTML = grupos.filter(g => g.n > 0).map(g => {
+        const parte = g.n / totalApt;
+        return `<div class="${g.escuro ? 'escuro' : ''}" style="flex:${g.n} 1 0;background:${g.cor}"
+            title="${esc(g.nome)}: ${g.n} matrizes (${pct(parte)})">${parte >= 0.08 ? g.n : ''}</div>`;
+    }).join('');
+    document.getElementById('legendaSituacao').innerHTML = grupos.map(g =>
+        `<span><i style="background:${g.cor}"></i>${esc(g.nome)} · ${pct(g.n / totalApt, 0)}</span>`).join('');
+
+    document.getElementById('tSituacao').innerHTML = d.situacao.map(s =>
+        `<tr><td>${EST.tag(s.nome)}</td><td class="num">${num(s.matrizes)}</td><td class="num">${pct(s.pct)}</td></tr>`).join('')
+        + `<tr class="total"><td>Total de aptas</td><td class="num">${num(k.aptas)}</td><td class="num">100,0%</td></tr>`;
+    document.getElementById('acumulada').textContent = 'Prenhez acumulada das aptas. '
+        + d.acumulada.map(a => `${a.nome}: ${pct(a.pct)}`).join(' · ') + '.';
+
+    document.getElementById('tRodadas').innerHTML = d.rodadas.map(r =>
+        `<tr class="${r.chave === 'iatf' ? 'total' : ''}"><td>${esc(r.rodada)}</td><td class="num">${num(r.expostas)}</td>
+         <td class="num">${num(r.diagnosticadas)}</td><td class="num">${num(r.prenhes)}</td><td class="num">${num(r.vazias)}</td>
+         <td class="num">${num(r.aguardando)}</td><td class="num">${pct(r.taxa)}</td><td class="num">${r.meta ? pct(r.meta, 0) : '–'}</td></tr>`).join('');
+
+    /* Próximos manejos */
+    document.getElementById('tProximos').innerHTML = d.proximos.length ? d.proximos.map(e =>
+        `<tr class="${e.dias === 0 ? 'hoje' : ''}"><td class="num" style="text-align:left">${data(e.data)}</td><td>${esc(e.lote)}</td>
+         <td><span class="est-tipo ${esc(e.tipo)}">${esc(e.tipo.toUpperCase())}</span> ${esc(e.manejo)}</td>
+         <td class="num">${num(e.animais)}</td><td class="nome">${esc(e.quando)}</td></tr>`).join('')
+        : vazio(5, 'Nenhum manejo previsto. A agenda sai das IAs lançadas e do D0 dos lotes.');
+
+    /* Partos por mês */
+    const partos = d.partos;
+    if (partos.length) {
+        const serie = (rotulo, campo, cor) => ({ label: rotulo, data: partos.map(p => p[campo]), backgroundColor: cor,
+            maxBarThickness: 24, borderColor: '#fff', borderWidth: { top: 2 } });
+        new Chart(document.getElementById('gPartos'), {
+            type: 'bar',
+            data: { labels: partos.map(p => EST.mes(p.mes)),
+                    datasets: [serie('IATF', 'iatf', EST.cores.s1), serie('Repasse', 'repasse', EST.cores.s2), serie('TE', 'te', EST.cores.s3)] },
+            options: { responsive: true, maintainAspectRatio: false,
+                scales: EST.eixos({ stacked: true, ticks: { precision: 0, color: EST.cores.eixo }, title: { display: true, text: 'Partos' } }, { stacked: true }),
+                plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 10, boxHeight: 10 } },
+                           tooltip: { mode: 'index', intersect: false } } }
+        });
+        const total = partos.reduce((t, p) => t + p.total, 0);
+        document.getElementById('notaPartos').textContent =
+            `${total} parto(s) previsto(s): ` + partos.filter(p => p.total).map(p => `${EST.mes(p.mes)} ${p.total}`).join(' · ')
+            + '. Concepção + 293 dias de gestação.';
+    } else {
+        document.getElementById('gPartos').parentElement.innerHTML =
+            '<p style="color:var(--gray40);text-align:center;padding:60px 0">Ainda não há prenhez confirmada.</p>';
+    }
+
+    /* Por categoria e por lote */
+    const grupo = (linhas, total) => (linhas.concat([{ ...total, _total: true }])).map(g =>
+        `<tr class="${g._total ? 'total' : ''}"><td>${esc(g.nome)}</td><td class="num">${num(g.aptas)}</td><td class="num">${num(g.ias_r1)}</td>
+         <td class="num">${pct(g.taxa_r1)}</td><td class="num">${pct(g.taxa_iatf)}</td><td class="num">${num(g.prenhes)}</td>
+         <td class="num">${pct(g.acumulada)}</td></tr>`).join('');
+    document.getElementById('tCategoria').innerHTML = grupo(d.por_categoria, d.total_categoria);
+    document.getElementById('tLote').innerHTML = grupo(d.por_lote, d.total_lote);
+
+    /* Custos */
+    const cats = c.categorias.filter(x => x.previsto || x.apropriado || x.lancado);
+    const serieCusto = (rotulo, campo, cor) => ({ label: rotulo, data: cats.map(x => x[campo]), backgroundColor: cor,
+        barThickness: 9, borderRadius: { topRight: 4, bottomRight: 4 } });
+    document.getElementById('caixaCustos').style.height = `${Math.max(180, cats.length * 52 + 80)}px`;
+    new Chart(document.getElementById('gCustos'), {
+        type: 'bar',
+        data: { labels: cats.map(x => x.categoria),
+                datasets: [serieCusto('Previsto', 'previsto', EST.cores.s1), serieCusto('Apropriado', 'apropriado', EST.cores.s2),
+                           serieCusto('Lançado', 'lancado', EST.cores.s3)] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, layout: { padding: { right: 28 } },
+            scales: { x: { beginAtZero: true, grid: { color: EST.cores.grade }, border: { display: false },
+                           ticks: { color: EST.cores.eixo, maxTicksLimit: 6, maxRotation: 0,
+                                    callback: v => v >= 1000 ? `R$ ${(v / 1000).toLocaleString('pt-BR')} mil` : `R$ ${v}` } },
+                      y: { grid: { display: false }, border: { color: '#C2C2C2' }, ticks: { color: EST.cores.tinta } } },
+            plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 10, boxHeight: 10 } },
+                       tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${brl(ctx.parsed.x)}` } } } }
+    });
+    document.getElementById('tCustos').innerHTML = c.categorias.map(x =>
+        `<tr><td>${esc(x.categoria)}</td><td class="num">${brl(x.previsto)}</td><td class="num">${brl(x.apropriado)}</td>
+         <td class="num">${brl(x.lancado)}</td></tr>`).join('')
+        + `<tr class="total"><td>Total</td><td class="num">${brl(c.total.previsto)}</td><td class="num">${brl(c.total.apropriado)}</td>
+           <td class="num">${brl(c.total.lancado)}</td></tr>`;
+
+    /* Touros */
+    document.getElementById('tTouros').innerHTML = d.semen.length ? d.semen.map(t =>
+        `<tr><td class="nome">${esc(t.touro)}${t.origem ? `<span class="sub">${esc(t.origem)}</span>` : ''}</td>
+         <td class="num">${num(t.plano_principal)}</td><td class="num">${num(t.usadas_iatf)}</td><td class="num">${num(t.ias_diagnosticadas)}</td>
+         <td class="num">${num(t.prenhes_iatf)}</td><td class="num">${pct(t.taxa_iatf)}</td><td class="num">${num(t.prenhezes_te)}</td>
+         <td class="num">${num(t.saldo)}</td><td class="num">${t.comprar ? num(t.comprar) : '–'}</td>
+         <td class="num">${t.preco_dose === null ? '–' : brl(t.preco_dose)}</td><td class="num">${brl(t.custo_usado)}</td>
+         <td class="num">${t.preco_dose === null ? '–' : brl(t.custo_prenhez)}</td>
+         <td>${t.alertas.map(a => `<span class="est-tag ${a === 'Saldo negativo' ? 'vazia' : 'aguardando'}">${esc(a)}</span>`).join(' ')}</td></tr>`).join('')
+        + (() => { const s = d.semen_total; return `<tr class="total"><td>Total (todos os touros)</td><td class="num">${num(s.plano_principal)}</td>
+            <td class="num">${num(s.usadas_iatf)}</td><td class="num">${num(s.ias_diagnosticadas)}</td><td class="num">${num(s.prenhes_iatf)}</td>
+            <td class="num">${pct(s.taxa_iatf)}</td><td class="num">${num(s.prenhezes_te)}</td><td class="num">${num(s.saldo)}</td>
+            <td class="num">${num(s.comprar)}</td><td></td><td class="num">${brl(s.custo_usado)}</td><td></td><td></td></tr>`; })()
+        : vazio(13, 'Nenhum touro cadastrado.');
+
+    document.getElementById('tInseminador').innerHTML = d.por_inseminador.length ? d.por_inseminador.map(i =>
+        `<tr><td>${esc(i.nome)}</td><td class="num">${num(i.ias)}</td><td class="num">${num(i.diagnosticadas)}</td>
+         <td class="num">${num(i.prenhes)}</td><td class="num">${pct(i.taxa)}</td><td class="num">${pct(i.pct_ias)}</td></tr>`).join('')
+        : vazio(6, 'Nenhuma IA lançada.');
+
+    document.getElementById('tDoadoras').innerHTML = d.te_doadoras.length ? d.te_doadoras.map(x =>
+        `<tr><td>${esc(x.doadora)}${x.animal ? `<span class="sub">${esc(x.animal)}</span>` : ''}</td><td class="num">${num(x.aspiracoes)}</td>
+         <td class="num">${num(x.embrioes)}</td><td class="num">${num(x.embrioes_por_aspiracao, 1)}</td><td class="num">${num(x.transferidos)}</td>
+         <td class="num">${num(x.prenhezes)}</td><td class="num">${pct(x.taxa_prenhez)}</td><td class="num">${num(x.congelados)}</td>
+         <td>${esc(x.touros.join(' + ')) || '–'}</td></tr>`).join('')
+        : vazio(9, 'Nenhuma aspiração cadastrada.');
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    try { desenhar(await EST.get('/dashboard')); }
+    catch (e) { EST.aviso(e.message, true); }
+});
+</script>
+{% endblock %}

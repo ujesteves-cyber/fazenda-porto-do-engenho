@@ -1,0 +1,108 @@
+{% extends "estacao_base.html" %}
+
+{% block estacao %}
+<div class="panel">
+    <div class="panel-header"><h2>Agenda de manejos</h2></div>
+    <div class="panel-body">
+        <div class="est-form quatro" style="margin-bottom:12px">
+            <div class="est-campo"><label for="fPeriodo">Período</label><select id="fPeriodo">
+                <option value="7" selected>Próximos 7 dias</option><option value="14">Próximos 14 dias</option>
+                <option value="30">Próximos 30 dias</option><option value="futuro">Tudo daqui para a frente</option>
+                <option value="tudo">Tudo, com os que já passaram</option></select></div>
+            <div class="est-campo"><label for="fLote">Lote</label><select id="fLote"></select></div>
+            <div class="est-campo"><label for="fTipo">Manejo</label><select id="fTipo">
+                <option value="">Todos</option><option value="d0">D0</option><option value="d8">D8</option>
+                <option value="ia">IATF</option><option value="dg">DG</option><option value="opu">Aspiração</option>
+                <option value="te">TE</option></select></div>
+        </div>
+        <p class="est-nota" id="contagem" style="margin:0 0 8px"></p>
+        <div class="est-rolagem">
+        <table class="data-table est-tabela est-agenda">
+            <thead><tr><th>Data</th><th>Dia</th><th>Lote</th><th>Manejo</th><th class="num">Animais</th><th>Quando</th></tr></thead>
+            <tbody id="tEventos"></tbody>
+        </table>
+        </div>
+        <p class="est-nota">A agenda sai sozinha dos lançamentos: DG e ressincronização contam a partir da data real de cada IA;
+            a R1 dos lotes ainda não inseminados conta a partir do D0 informado abaixo. Os prazos ficam em
+            <a href="/estacao/config">Configurar</a>.</p>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-header"><h2>Calendário por lote</h2></div>
+    <div class="panel-body est-rolagem">
+        <table class="data-table est-tabela">
+            <thead><tr><th>Lote</th><th class="num">Aptas</th><th>D0 da R1</th><th>R1</th><th>R2</th><th>R3</th><th class="num">Prenhez IATF</th></tr></thead>
+            <tbody id="tLotes"></tbody>
+        </table>
+        <p class="est-nota">Informe o D0 da R1 para o app montar o plano do lote (D0, D8, IATF e DG de cada rodada). Em cada rodada: plano em cima, realizado embaixo.</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block estacao_scripts %}
+<script>
+const { esc, data, num, pct } = EST;
+let D = null;
+const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function diaSemana(iso) { const [a, m, d] = iso.split('-').map(Number); return DIAS[new Date(a, m - 1, d).getDay()]; }
+
+function celulaRodada(r) {
+    const plano = r.plano
+        ? `<div class="linha1" style="font-family:'DM Mono',monospace;font-size:12px">IATF ${data(r.plano.iatf, true)} · DG ${data(r.plano.dg, true)}</div>
+           <span class="sub">D0 ${data(r.plano.d0, true)} · D8 ${data(r.plano.d8, true)}</span>`
+        : '<span class="sub">sem plano</span>';
+    const feito = r.inseminadas
+        ? `<span class="sub" style="color:var(--black)">${r.inseminadas} IA(s) em ${r.datas_ia.map(d => data(d, true)).join(', ')}`
+          + `${r.taxa === null ? '' : ` · ${pct(r.taxa)} (${r.prenhes} P)`}</span>`
+        : '<span class="sub">nenhuma IA</span>';
+    return `<td>${plano}${feito}</td>`;
+}
+
+function desenhar() {
+    const periodo = document.getElementById('fPeriodo').value;
+    const lote = document.getElementById('fLote').value, tipo = document.getElementById('fTipo').value;
+    const limite = Number(periodo) || Infinity;
+    const eventos = D.eventos.filter(e =>
+        (periodo === 'tudo' || (e.dias >= 0 && e.dias <= limite))
+        && (!lote || e.lote === lote) && (!tipo || e.tipo === tipo));
+    const animais = eventos.reduce((s, e) => s + e.animais, 0);
+    document.getElementById('contagem').textContent = eventos.length
+        ? `${eventos.length} manejo(s), ${animais} animal(is) a manejar no período.` : '';
+    document.getElementById('tEventos').innerHTML = eventos.length ? eventos.map(e => `
+        <tr class="${e.dias < 0 ? 'passou' : (e.dias === 0 ? 'hoje' : '')}">
+            <td class="num" style="text-align:left">${data(e.data)}</td><td>${diaSemana(e.data)}</td><td class="nome">${esc(e.lote)}</td>
+            <td><span class="est-tipo ${esc(e.tipo)}">${esc(e.tipo.toUpperCase())}</span> ${esc(e.manejo)}</td>
+            <td class="num">${num(e.animais)}</td><td class="nome">${esc(e.quando)}</td></tr>`).join('')
+        : `<tr><td colspan="6" style="text-align:center;color:var(--gray40);padding:28px">${D.eventos.length
+            ? 'Nenhum manejo neste filtro. Aumente o período para ver mais.'
+            : 'Sem manejos ainda. Lance as IAs ou informe o D0 dos lotes abaixo.'}</td></tr>`;
+
+    document.getElementById('tLotes').innerHTML = D.lotes.length ? D.lotes.map(l => `<tr>
+        <td><strong>${esc(l.nome)}</strong><span class="sub">${l.matrizes} matriz(es)</span></td><td class="num">${num(l.aptas)}</td>
+        <td>${l.id ? `<input type="date" class="est-inline" style="width:150px" data-lote="${l.id}" value="${esc(l.d0_r1 || '')}" aria-label="D0 da R1 do lote ${esc(l.nome)}">`
+                   : '<span class="sub">lote sem cadastro</span>'}</td>
+        ${l.rodadas.map(celulaRodada).join('')}
+        <td class="num">${pct(l.acumulada_iatf)}</td></tr>`).join('')
+        : '<tr><td colspan="7" style="text-align:center;color:var(--gray40);padding:28px">Nenhum lote. O lote nasce quando uma matriz é cadastrada nele.</td></tr>';
+}
+
+async function carregar() {
+    D = await EST.get('/agenda');
+    const sel = document.getElementById('fLote');
+    sel.innerHTML = EST.opcoes([...new Set(D.eventos.map(e => e.lote))].sort(), sel.value, 'Todos');
+    desenhar();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    ['fPeriodo', 'fLote', 'fTipo'].forEach(id => document.getElementById(id).addEventListener('change', desenhar));
+    document.getElementById('tLotes').addEventListener('change', async e => {
+        const id = e.target.dataset.lote;
+        if (!id) return;
+        if (await EST.tentar(() => EST.put(`/lotes/${id}`, { d0_r1: e.target.value }),
+                             e.target.value ? 'D0 gravado. Agenda atualizada.' : 'D0 removido.')) await carregar();
+    });
+    carregar().catch(e => EST.aviso(e.message, true));
+});
+</script>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Estação de Monta – Porto do Engenho{% endblock %}
+{% block page_title %}Estação de Monta{% if estacao %} {{ estacao.nome }}{% endif %}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/estacao.css') }}">
+{% endblock %}
+
+{% block content %}
+<nav class="est-tabs" aria-label="Estação de monta">
+    <a href="/estacao/" class="{{ 'ativa' if aba == 'dashboard' }}">Dashboard</a>
+    <a href="/estacao/iatf" class="{{ 'ativa' if aba == 'iatf' }}">IATF</a>
+    <a href="/estacao/te" class="{{ 'ativa' if aba == 'te' }}">TE</a>
+    <a href="/estacao/semen" class="{{ 'ativa' if aba == 'semen' }}">Sêmen</a>
+    <a href="/estacao/custos" class="{{ 'ativa' if aba == 'custos' }}">Custos</a>
+    <a href="/estacao/agenda" class="{{ 'ativa' if aba == 'agenda' }}">Agenda</a>
+    <a href="/estacao/config" class="{{ 'ativa' if aba == 'config' }}">Configurar</a>
+</nav>
+
+{% if not estacao and aba != 'config' %}
+<div class="est-vazio">
+    <h2>Nenhuma estação cadastrada</h2>
+    <p>Para começar, importe a planilha de controle da estação (.xlsx) ou crie uma estação em branco.
+       Depois disso, todo lançamento de IATF e de TE é feito aqui.</p>
+    <a href="/estacao/config" class="btn btn-red">Configurar a estação</a>
+</div>
+{% else %}
+{% block estacao %}{% endblock %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/estacao.js') }}"></script>
+{% if estacao or aba == 'config' %}{% block estacao_scripts %}{% endblock %}{% endif %}
+{% endblock %}

@@ -1,0 +1,287 @@
+{% extends "estacao_base.html" %}
+
+{% block estacao %}
+<div id="avisos"></div>
+<div class="kpi-grid est-kpis" id="kpis"></div>
+
+<div class="panel">
+    <div class="panel-header"><h2>Previsto × apropriado × lançado</h2></div>
+    <div class="panel-body est-rolagem">
+        <table class="data-table est-tabela">
+            <thead><tr><th>Categoria</th><th class="num">Previsto</th><th class="num">Apropriado</th><th class="num">% do apropriado</th>
+                <th class="num">Lançado (notas)</th><th class="num">Lançado − apropriado</th><th>Como o apropriado é calculado</th></tr></thead>
+            <tbody id="tCategorias"></tbody>
+        </table>
+        <p class="est-nota"><strong>Previsto</strong>: orçamento da estação pelas metas e premissas. <strong>Apropriado</strong>: o que já foi
+            consumido (IAs, DGs, aspirações e TEs lançadas) × preço unitário. <strong>Lançado</strong>: notas e pagamentos registrados abaixo.
+            Lançado maior que apropriado costuma ser estoque comprado e ainda não usado.</p>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="panel">
+        <div class="panel-header"><h2>Indicadores de custo</h2></div>
+        <div class="panel-body"><dl class="est-dl" id="indicadores"></dl></div>
+    </div>
+    <div class="panel">
+        <div class="panel-header"><h2>Premissas do orçamento</h2><a href="/estacao/config" class="btn btn-outline btn-sm">Alterar parâmetros</a></div>
+        <div class="panel-body"><dl class="est-dl" id="premissas"></dl></div>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-header"><h2>Protocolo de IATF: custo por animal</h2>
+        <button class="btn btn-red btn-sm" onclick="abrirProduto()">+ Produto</button></div>
+    <div class="panel-body est-rolagem">
+        <table class="data-table est-tabela">
+            <thead><tr><th>Produto</th><th>Função</th><th class="num">Embalagem</th><th class="num">Preço da embalagem</th>
+                <th class="num">Dose vaca</th><th class="num">Dose novilha</th><th class="num">Dose receptora</th><th class="num">Usos</th>
+                <th class="num">Custo vaca</th><th class="num">Custo novilha</th><th class="num">Custo receptora</th><th></th></tr></thead>
+            <tbody id="tProtocolo"></tbody>
+        </table>
+        <p class="est-nota">Custo por animal = preço da embalagem ÷ conteúdo ÷ usos × dose. "Usos" maior que 1 é para o que se reaproveita (implante de 2º ou 3º uso).</p>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-header"><h2>Notas e lançamentos</h2>
+        <button class="btn btn-red btn-sm" onclick="abrirNota()">+ Lançamento</button></div>
+    <div class="panel-body">
+        <div class="est-form quatro" style="margin-bottom:12px">
+            <div class="est-campo"><label for="fCat">Categoria</label><select id="fCat"></select></div>
+            <div class="est-campo"><label for="fEtapa">Etapa</label><select id="fEtapa"></select></div>
+        </div>
+        <div class="est-rolagem">
+            <table class="data-table est-tabela">
+                <thead><tr><th>Data</th><th>Categoria</th><th>Etapa</th><th>Descrição</th><th>Fornecedor</th><th>Nota</th>
+                    <th class="num">Qtd.</th><th class="num">Valor unit.</th><th class="num">Total</th><th>Pagamento</th><th></th></tr></thead>
+                <tbody id="tNotas"></tbody>
+            </table>
+        </div>
+        <p class="est-nota">Nota de <strong>Sêmen</strong>: a descrição é o nome do touro e a quantidade são as doses. É isso que soma em "Compradas" na aba Sêmen.</p>
+    </div>
+</div>
+
+<!-- Produto do protocolo -->
+<div class="est-modal" id="mProduto" role="dialog" aria-modal="true" aria-labelledby="mProdutoT">
+    <div class="caixa">
+        <h3 id="mProdutoT">Produto do protocolo</h3>
+        <p class="sub">Informe a embalagem como é comprada e a dose aplicada por animal.</p>
+        <form id="fProduto" class="est-form" onsubmit="salvarProduto(event)">
+            <div class="est-campo"><label>Produto</label><input name="produto" required autocomplete="off"></div>
+            <div class="est-campo"><label>Função no protocolo</label><input name="papel" placeholder="Implante, benzoato, eCG…" autocomplete="off"></div>
+            <div class="est-campo"><label>Conteúdo da embalagem</label><input name="conteudo" inputmode="decimal" placeholder="Ex.: 50"></div>
+            <div class="est-campo"><label>Unidade</label><input name="medida" placeholder="mL, un…" autocomplete="off"></div>
+            <div class="est-campo"><label>Preço da embalagem (R$)</label><input name="preco_emb" inputmode="decimal"></div>
+            <div class="est-campo"><label>Usos por unidade</label><input name="usos" inputmode="decimal" placeholder="1"></div>
+            <div class="est-campo"><label>Dose por vaca</label><input name="dose_vaca" inputmode="decimal"></div>
+            <div class="est-campo"><label>Dose por novilha</label><input name="dose_novilha" inputmode="decimal"></div>
+            <div class="est-campo"><label>Dose por receptora</label><input name="dose_receptora" inputmode="decimal"></div>
+            <div class="rodape cheio">
+                <button type="button" class="btn btn-outline esq" id="btnExcluirProduto" onclick="excluirProduto()" hidden>Excluir</button>
+                <button type="button" class="btn btn-outline" onclick="EST.fechar('mProduto')">Cancelar</button>
+                <button type="submit" class="btn btn-red">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Lançamento -->
+<div class="est-modal" id="mNota" role="dialog" aria-modal="true" aria-labelledby="mNotaT">
+    <div class="caixa">
+        <h3 id="mNotaT">Lançamento</h3>
+        <p class="sub">Nota fiscal, recibo ou pagamento ligado à estação.</p>
+        <form id="fNota" class="est-form" onsubmit="salvarNota(event)">
+            <div class="est-campo"><label>Data</label><input type="date" name="data"></div>
+            <div class="est-campo"><label>Categoria</label><select name="categoria" required></select></div>
+            <div class="est-campo"><label>Etapa</label><select name="etapa"></select></div>
+            <div class="est-campo"><label>Nº da nota</label><input name="nota" autocomplete="off"></div>
+            <div class="est-campo cheio"><label id="rotuloDescricao">Descrição</label><input name="descricao" list="dlTouros" autocomplete="off"></div>
+            <div class="est-campo cheio"><label>Fornecedor</label><input name="fornecedor" autocomplete="off"></div>
+            <div class="est-campo"><label id="rotuloQtd">Quantidade</label><input name="quantidade" inputmode="decimal"></div>
+            <div class="est-campo"><label>Valor unitário (R$)</label><input name="valor_unit" inputmode="decimal"></div>
+            <div class="est-campo"><label>Total (R$)</label><input name="total" inputmode="decimal">
+                <div class="dica">Vazio = quantidade × valor unitário</div></div>
+            <div class="est-campo"><label>Pagamento</label><input name="pagamento" placeholder="À vista, 30 dias…" autocomplete="off"></div>
+            <div class="rodape cheio">
+                <button type="button" class="btn btn-outline" onclick="EST.fechar('mNota')">Cancelar</button>
+                <button type="submit" class="btn btn-red">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block estacao_scripts %}
+<script>
+const { esc, data, num, pct, brl } = EST;
+let D = null, editando = null;
+
+function kpi(rotulo, valor, sub, classe) {
+    return `<div class="kpi-card ${classe || 'neutro'}"><div class="kpi-label">${esc(rotulo)}</div>
+        <div class="kpi-value">${valor}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ''}</div>`;
+}
+function dl(pares) { return pares.map(([t, v]) => `<dt>${esc(t)}</dt><dd>${v}</dd>`).join(''); }
+
+function desenhar() {
+    const c = D.custos, ind = c.indicadores, pre = c.premissas, prot = D.protocolo, pend = c.precos_pendentes;
+
+    const avisos = [];
+    if (pend.touros_sem_preco.length) avisos.push(`Sêmen usado sem preço por dose: ${pend.touros_sem_preco.map(esc).join(', ')}. <a href="/estacao/semen">Informar preços</a>`);
+    if (pend.protocolo_sem_preco) avisos.push(`${pend.protocolo_sem_preco} produto(s) do protocolo sem preço da embalagem.`);
+    if (pend.unitarios_sem_valor.length) avisos.push(`Custos unitários zerados nos parâmetros: ${pend.unitarios_sem_valor.map(esc).join('; ')}. <a href="/estacao/config">Preencher</a>`);
+    if (c.lancado_fora_das_categorias) avisos.push(`${brl(c.lancado_fora_das_categorias)} lançados em categoria que não existe mais.`);
+    document.getElementById('avisos').innerHTML = avisos.length
+        ? `<div class="est-aviso"><strong>Enquanto faltarem estes preços, o custo apropriado e o previsto ficam subestimados</strong><ul>${avisos.map(a => `<li>${a}</li>`).join('')}</ul></div>` : '';
+
+    document.getElementById('kpis').innerHTML = [
+        kpi('Custo por prenhez', brl(ind.custo_prenhez_apropriado), `${ind.prenhezes} prenhez(es) · pelo lançado ${brl(ind.custo_prenhez_lancado)}`, ''),
+        kpi('Custo apropriado', brl(c.total.apropriado, 0),
+            c.total.previsto ? `${pct(c.total.apropriado / c.total.previsto, 0)} do previsto (${brl(c.total.previsto, 0)})` : 'consumido até hoje', ''),
+        kpi('Lançado em notas', brl(c.total.lancado, 0), `${D.lancamentos.length} lançamento(s)`),
+        kpi('Custo por IA', brl(ind.custo_por_ia), `${num(ind.total_ias)} IAs`),
+        kpi('Sêmen por IA', brl(ind.custo_semen_por_ia), 'média das doses usadas'),
+        kpi('Protocolo por vaca', brl(prot.vaca), `novilha ${brl(prot.novilha)} · receptora ${brl(prot.receptora)}`),
+    ].join('');
+
+    document.getElementById('tCategorias').innerHTML = c.categorias.map(x => `<tr>
+        <td>${esc(x.categoria)}</td><td class="num">${brl(x.previsto)}</td><td class="num">${brl(x.apropriado)}</td>
+        <td class="num">${pct(x.pct_apropriado)}</td><td class="num">${brl(x.lancado)}</td>
+        <td class="num">${brl(x.diferenca)}</td><td style="font-size:12px;color:var(--gray60)">${esc(x.base)}</td></tr>`).join('')
+        + `<tr class="total"><td>Total</td><td class="num">${brl(c.total.previsto)}</td><td class="num">${brl(c.total.apropriado)}</td>
+           <td class="num">100,0%</td><td class="num">${brl(c.total.lancado)}</td><td class="num">${brl(c.total.diferenca)}</td><td></td></tr>`;
+
+    document.getElementById('indicadores').innerHTML = dl([
+        ['Custo da IATF (sêmen, protocolo, serviços, DG, repasse)', brl(ind.custo_iatf)],
+        ['Custo por IA', brl(ind.custo_por_ia)],
+        ['Sêmen por IA', brl(ind.custo_semen_por_ia)],
+        ['Protocolo por IA', brl(ind.custo_protocolo_por_ia)],
+        [`Custo por prenhez de IATF e repasse (${ind.prenhes_iatf + ind.prenhes_repasse})`, brl(ind.custo_prenhez_iatf)],
+        ['Custo da TE (sêmen FIV, OPU, laboratório, receptoras, DG)', brl(ind.custo_te)],
+        [`Custo por prenhez de TE (${ind.prenhes_te})`, brl(ind.custo_prenhez_te)],
+        [`Custo por prenhez, tudo (${ind.prenhezes})`, brl(ind.custo_prenhez_apropriado)],
+        ['Custo por prenhez pelo lançado em notas', brl(ind.custo_prenhez_lancado)],
+    ]);
+    document.getElementById('premissas').innerHTML = dl([
+        ['Matrizes aptas', num(pre.aptas)],
+        ['IAs por matriz (com as ressincronizações)', num(pre.ias_por_matriz, 2)],
+        ['IAs previstas na estação', num(pre.ias_previstas, 0)],
+        ['Doadoras', num(pre.doadoras)],
+        ['Aspirações previstas', num(pre.aspiracoes_previstas, 0)],
+        ['Embriões previstos', num(pre.embrioes_previstos, 0)],
+    ]);
+
+    document.getElementById('tProtocolo').innerHTML = prot.itens.length ? prot.itens.map((x, i) => `<tr>
+        <td><strong>${esc(x.produto)}</strong></td><td>${esc(x.papel) || '–'}</td>
+        <td class="num">${num(x.conteudo, x.conteudo % 1 ? 2 : 0)} ${esc(x.medida) || ''}</td>
+        <td class="num">${x.preco_emb === null || x.preco_emb === '' ? '<span class="est-tag aguardando">Sem preço</span>' : brl(x.preco_emb)}</td>
+        <td class="num">${num(x.dose_vaca, 2)}</td><td class="num">${num(x.dose_novilha, 2)}</td><td class="num">${num(x.dose_receptora, 2)}</td>
+        <td class="num">${num(x.usos, x.usos % 1 ? 2 : 0)}</td>
+        <td class="num">${brl(x.custo_vaca)}</td><td class="num">${brl(x.custo_novilha)}</td><td class="num">${brl(x.custo_receptora)}</td>
+        <td class="acoes"><button type="button" class="est-link" data-produto="${i}">Editar</button></td></tr>`).join('')
+        + `<tr class="total"><td colspan="8">Custo do protocolo por animal</td><td class="num">${brl(prot.vaca)}</td>
+           <td class="num">${brl(prot.novilha)}</td><td class="num">${brl(prot.receptora)}</td><td></td></tr>`
+        : '<tr><td colspan="12" style="text-align:center;color:var(--gray40);padding:28px">Cadastre os produtos do protocolo para calcular o custo por animal.</td></tr>';
+
+    desenharNotas();
+}
+
+function desenharNotas() {
+    const cat = document.getElementById('fCat').value, etapa = document.getElementById('fEtapa').value;
+    const linhas = D.lancamentos.filter(l => (!cat || l.categoria === cat) && (!etapa || l.etapa === etapa));
+    const total = linhas.reduce((s, l) => s + (l.total || 0), 0);
+    document.getElementById('tNotas').innerHTML = linhas.length ? linhas.map(l => `<tr>
+        <td class="num" style="text-align:left">${data(l.data)}</td><td>${esc(l.categoria)}</td><td>${esc(l.etapa) || '–'}</td>
+        <td>${esc(l.descricao) || '–'}</td><td>${esc(l.fornecedor) || '–'}</td><td>${esc(l.nota) || '–'}</td>
+        <td class="num">${l.quantidade === null ? '–' : num(l.quantidade, l.quantidade % 1 ? 2 : 0)}</td>
+        <td class="num">${brl(l.valor_unit)}</td><td class="num">${brl(l.total)}</td><td>${esc(l.pagamento) || '–'}</td>
+        <td class="acoes"><button type="button" class="est-link" data-nota="${l.id}">Editar</button>
+            <button type="button" class="est-link perigo" data-excluir-nota="${l.id}">Excluir</button></td></tr>`).join('')
+        + `<tr class="total"><td colspan="8">Total (${linhas.length} lançamento(s))</td><td class="num">${brl(total)}</td><td colspan="2"></td></tr>`
+        : '<tr><td colspan="11" style="text-align:center;color:var(--gray40);padding:28px">Nenhum lançamento neste filtro.</td></tr>';
+}
+
+async function carregar() {
+    D = await EST.get('/custos');
+    const cat = document.getElementById('fCat').value, etapa = document.getElementById('fEtapa').value;
+    document.getElementById('fCat').innerHTML = EST.opcoes(D.opcoes.categorias, cat, 'Todas');
+    document.getElementById('fEtapa').innerHTML = EST.opcoes(D.opcoes.etapas, etapa, 'Todas');
+    desenhar();
+}
+
+/* ── protocolo ── */
+const NUM_PRODUTO = ['conteudo', 'preco_emb', 'usos', 'dose_vaca', 'dose_novilha', 'dose_receptora'];
+function abrirProduto(i) {
+    editando = i === undefined ? null : D.protocolo.itens[i];
+    const d = editando ? { ...editando } : { usos: 1 };
+    NUM_PRODUTO.forEach(k => { d[k] = EST.campo(d[k]); });
+    EST.preencher(document.getElementById('fProduto'), d);
+    document.getElementById('mProdutoT').textContent = editando ? editando.produto : 'Novo produto do protocolo';
+    document.getElementById('btnExcluirProduto').hidden = !editando;
+    EST.abrir('mProduto');
+}
+async function salvarProduto(ev) {
+    ev.preventDefault();
+    const d = EST.ler(ev.target);
+    NUM_PRODUTO.forEach(k => { d[k] = EST.dec(d[k]); });
+    const ok = await EST.tentar(
+        () => editando ? EST.put(`/protocolo/${editando.id}`, d) : EST.post('/protocolo', d), 'Produto salvo.');
+    if (!ok) return;
+    EST.fechar('mProduto');
+    await carregar();
+}
+async function excluirProduto() {
+    if (!editando || !confirm(`Tirar ${editando.produto} do protocolo?`)) return;
+    if (!await EST.tentar(() => EST.del(`/protocolo/${editando.id}`), 'Produto excluído.')) return;
+    EST.fechar('mProduto');
+    await carregar();
+}
+
+/* ── notas ── */
+const NUM_NOTA = ['quantidade', 'valor_unit', 'total'];
+function ajustarNota() {
+    const semen = document.querySelector('#fNota [name=categoria]').value === 'Sêmen';
+    document.getElementById('rotuloDescricao').textContent = semen ? 'Touro (como está na aba Sêmen)' : 'Descrição';
+    document.getElementById('rotuloQtd').textContent = semen ? 'Doses' : 'Quantidade';
+}
+function abrirNota(id) {
+    editando = id ? D.lancamentos.find(l => l.id === id) : null;
+    const f = document.getElementById('fNota');
+    f.querySelector('[name=categoria]').innerHTML = EST.opcoes(D.opcoes.categorias, editando ? editando.categoria : '', 'Escolha');
+    f.querySelector('[name=etapa]').innerHTML = EST.opcoes(D.opcoes.etapas, editando ? editando.etapa : 'Geral');
+    const d = editando ? { ...editando } : { data: EST.hoje(), etapa: 'Geral', categoria: document.getElementById('fCat').value };
+    NUM_NOTA.forEach(k => { d[k] = EST.campo(d[k]); });
+    EST.preencher(f, d);
+    EST.datalist('dlTouros', D.opcoes.touros);
+    document.getElementById('mNotaT').textContent = editando ? 'Editar lançamento' : 'Novo lançamento';
+    ajustarNota();
+    EST.abrir('mNota');
+}
+async function salvarNota(ev) {
+    ev.preventDefault();
+    const d = EST.ler(ev.target);
+    NUM_NOTA.forEach(k => { d[k] = EST.dec(d[k]); });
+    const ok = await EST.tentar(
+        () => editando ? EST.put(`/lancamentos/${editando.id}`, d) : EST.post('/lancamentos', d), 'Lançamento salvo.');
+    if (!ok) return;
+    EST.fechar('mNota');
+    await carregar();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    ['fCat', 'fEtapa'].forEach(id => document.getElementById(id).addEventListener('change', desenharNotas));
+    document.querySelector('#fNota [name=categoria]').addEventListener('change', ajustarNota);
+    document.addEventListener('click', async e => {
+        const p = e.target.closest('[data-produto]');
+        if (p) return abrirProduto(Number(p.dataset.produto));
+        const n = e.target.closest('[data-nota]');
+        if (n) return abrirNota(Number(n.dataset.nota));
+        const x = e.target.closest('[data-excluir-nota]');
+        if (x && confirm('Excluir este lançamento?')) {
+            if (await EST.tentar(() => EST.del(`/lancamentos/${x.dataset.excluirNota}`), 'Lançamento excluído.')) await carregar();
+        }
+    });
+    carregar().catch(e => EST.aviso(e.message, true));
+});
+</script>
+{% endblock %}
