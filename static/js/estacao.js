@@ -108,7 +108,7 @@ const EST = {
     /* Etiqueta colorida do resultado/status (sempre com o texto) */
     classeResultado(r) {
         if (!r) return '';
-        if (r.startsWith('Prenhe')) return 'prenhe';
+        if (r.startsWith('Prenh')) return 'prenhe';
         if (r.startsWith('Vazia')) return 'vazia';
         if (r.startsWith('Aguardando') || r === 'Em protocolo') return 'aguardando';
         if (r.startsWith('Perda')) return 'perda';

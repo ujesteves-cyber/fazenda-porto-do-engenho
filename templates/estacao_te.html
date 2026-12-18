@@ -73,11 +73,11 @@
             <div class="est-campo"><label>Grau do embrião</label><input name="grau" autocomplete="off"></div>
             <div class="est-campo"><label>Corpo lúteo (CL)</label><input name="cl" autocomplete="off"></div>
             <div class="est-campo"><label>DG</label><select name="dg">
-                <option value="">Ainda sem DG</option><option value="P">P · Prenhe</option><option value="V">V · Vazia</option></select></div>
+                <option value="">Ainda sem DG</option><option value="P">P · Prenha</option><option value="V">V · Vazia</option></select></div>
             <div class="est-campo"><label>Sexagem</label><select name="sexagem">
                 <option value="">–</option><option value="M">Macho</option><option value="F">Fêmea</option></select></div>
             <div class="est-campo cheio"><label class="est-check">
-                <input type="checkbox" name="perda"> Perda gestacional (depois de confirmada prenhe)</label></div>
+                <input type="checkbox" name="perda"> Perda gestacional (depois de confirmada prenha)</label></div>
             <div class="est-campo cheio"><label>Observações</label><textarea name="obs" rows="2"></textarea></div>
             <div class="rodape cheio">
                 <button type="button" class="btn btn-outline" onclick="EST.fechar('mTe')">Cancelar</button>
@@ -164,7 +164,7 @@ function desenhar() {
     const estoque = D.estoque.reduce((s, l) => s + l.qtd_atual, 0);
     document.getElementById('kpis').innerHTML = [
         kpi('Transferências', num(tes.length), `${tes.filter(t => t.tipo === 'Fresco').length} a fresco · ${tes.filter(t => t.tipo === 'Congelado').length} congelados`),
-        kpi('Prenhez TE', pct(p + v ? p / (p + v) : null), `${p} prenhes de ${p + v} diagnosticadas`, p ? 'green' : 'neutro'),
+        kpi('Prenhez TE', pct(p + v ? p / (p + v) : null), `${p} prenhas de ${p + v} diagnosticadas`, p ? 'green' : 'neutro'),
         kpi('Aguardando DG', num(tes.filter(t => !t.dg).length), atrasados ? `${atrasados} atrasado(s)` : 'nenhum atrasado', atrasados ? 'alerta' : 'neutro'),
         kpi('Aspirações feitas', num(feitas.length), feitas.length
             ? `${num(emb)} embriões · ${num(emb / feitas.length, 1)} por aspiração` : `${asp.length} planejada(s)`),

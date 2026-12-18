@@ -86,7 +86,7 @@ def test_lancamento_de_ia_e_dg_em_massa(client, estacao):
 
     iatf = client.get("/estacao/api/iatf").json
     por_brinco = {m["brinco"]: m for m in iatf["matrizes"]}
-    assert por_brinco["A1"]["resultado"] == "Prenhe R1"
+    assert por_brinco["A1"]["resultado"] == "Prenhez R1"
     assert por_brinco["A1"]["ias"]["1"]["touro"] == "TOURO A"
     assert por_brinco["A1"]["ias"]["1"]["inseminador"] == "João"
     assert por_brinco["A1"]["parto_previsto"] == "2027-08-19"
@@ -126,7 +126,7 @@ def test_edicao_completa_da_matriz(client, estacao):
                 "3": {"data_ia": ""}}})
     assert r.status_code == 200, r.json
     m = next(x for x in client.get("/estacao/api/iatf").json["matrizes"] if x["id"] == mid)
-    assert m["resultado"] == "Prenhe repasse" and m["touro_prenhez"] == "TOURO X"
+    assert m["resultado"] == "Prenhez repasse" and m["touro_prenhez"] == "TOURO X"
     assert m["parto_previsto"] == "2027-10-30" and m["dpp"] == 49 and m["n_ias"] == 2
 
     # tirar a data apaga a IA; DG sem data é recusado
@@ -217,11 +217,11 @@ def test_te_a_fresco(client, estacao):
     assert te["opcoes"]["proxima_sessao"] == "OPU-002"
     t = te["tes"][0]
     assert (t["receptora"], t["sessao"], t["doadora"], t["touro"], t["status"], t["sexagem"]) == (
-        "R1", "OPU-001", "A4", "TOURO B", "Prenhe", "F")
+        "R1", "OPU-001", "A4", "TOURO B", "Prenha", "F")
     assert t["parto_previsto"] == "2027-09-02"
     a = te["aspiracoes"][0]
     assert (a["transferidos_fresco"], a["sobra"], a["prenhezes"]) == (1, 3, 1)
-    assert te["receptoras"][0]["status"] == "Prenhe TE"
+    assert te["receptoras"][0]["status"] == "Prenha TE"
     assert te["receptoras"][0]["te_prevista"] == "2026-11-20"
 
     assert client.delete(f"/estacao/api/receptoras/{rec}").status_code == 409   # tem TE
