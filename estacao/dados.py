@@ -197,7 +197,7 @@ def numero(v, campo, inteiro=False):
 def dg_pv(v, campo="DG"):
     v = (txt(v) or "").upper() or None
     if v not in (None, "P", "V"):
-        raise ErroDados(f"{campo} deve ser P (prenhe) ou V (vazia).")
+        raise ErroDados(f"{campo} deve ser P (prenha) ou V (vazia).")
     return v
 
 
@@ -415,7 +415,7 @@ def lancar_ia_em_massa(db, estacao_id, d):
             anterior = ias.get(ultima)
             if anterior and anterior["dg"] == "P":
                 fora.append({"brinco": m["brinco"], "motivo":
-                             f"está diagnosticada prenhe na R{ultima}. Se perdeu a prenhez, "
+                             f"está diagnosticada prenha na R{ultima}. Se perdeu a prenhez, "
                              "corrija o DG antes."})
                 continue
             if anterior and data_ia <= anterior["data_ia"]:

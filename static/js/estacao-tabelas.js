@@ -5,7 +5,7 @@
 
    A célula pode dizer o que vale para ordenar e para filtrar:
      data-ord="2026-10-30"   valor usado na ordenação
-     data-filtro="Prenhe"    valor que aparece na lista do filtro
+     data-filtro="Prenha"    valor que aparece na lista do filtro
    Sem isso, vale o texto da célula. Linhas .total ficam sempre no fim. */
 
 const ESTTAB = (() => {

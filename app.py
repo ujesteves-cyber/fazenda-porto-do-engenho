@@ -103,6 +103,7 @@ from estacao.routes import estacao_bp
 app.register_blueprint(estacao_bp, url_prefix="/estacao")
 app.extensions["fpe_get_db"] = lambda: get_db()
 app.extensions["fpe_is_master"] = lambda: is_master()
+app.extensions["fpe_data_dir"] = lambda: DATA_DIR
 
 # Sessão persistente: usuário fica logado por 365 dias após cada login,
 # mesmo após fechar o navegador. Sai quando clica em "Sair" ou expira.

@@ -460,3 +460,25 @@ CREATE TABLE IF NOT EXISTS estacao_tes (
     created_at            DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_est_te_estacao ON estacao_tes(estacao_id);
+
+-- Folhas da fazenda (fotos ou PDF) lidas para lançamento, com conferência humana.
+-- `leitura` é o que a IA (ou o leitor de PDF) devolveu; `rascunho` é a folha
+-- como está na tela de conferência; nada entra na estação antes de `lancada`.
+CREATE TABLE IF NOT EXISTS estacao_fotos (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    estacao_id      INTEGER NOT NULL REFERENCES estacoes(id) ON DELETE CASCADE,
+    status          TEXT NOT NULL DEFAULT 'lendo'
+                    CHECK (status IN ('lendo', 'conferir', 'erro', 'lancada')),
+    arquivos        TEXT NOT NULL DEFAULT '[]',
+    leitura         TEXT,
+    rascunho        TEXT,
+    resumo          TEXT,
+    erro            TEXT,
+    created_by      INTEGER REFERENCES usuarios(id),
+    created_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
+    lendo_desde     DATETIME DEFAULT CURRENT_TIMESTAMP,
+    tentativa       INTEGER NOT NULL DEFAULT 1,
+    confirmado_por  INTEGER REFERENCES usuarios(id),
+    confirmado_em   DATETIME
+);
+CREATE INDEX IF NOT EXISTS idx_est_fotos_estacao ON estacao_fotos(estacao_id, status);
