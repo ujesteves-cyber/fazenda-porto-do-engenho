@@ -466,6 +466,39 @@ def test_dg_vai_para_a_ultima_ia(client, db_path, matrizes, monkeypatch):
     assert (ia["dg"], ia["data_dg"]) == ("P", "2026-11-30")
 
 
+def test_dg_nao_cai_na_ia_que_ainda_nao_tem_idade(client, db_path, matrizes, monkeypatch):
+    # A1: IATF em 30/10 e cio de retorno em 20/11; A2: só uma IA de 20/11
+    _ia(db_path, matrizes["A1"], dg="V", data_dg="2026-11-20")
+    _ia(db_path, matrizes["A1"], rodada=2, data="2026-11-20", tipo="Cio")
+    _ia(db_path, matrizes["A2"], data="2026-11-20")
+    fid, det = _enviar(client, monkeypatch, _leitura(
+        "dg", [_linha("A1", dg="P"), _linha("A2", dg="V")], data="2026-11-30"))
+    a1, a2 = (l["estado"] for l in det["folha"]["linhas"])
+    # o DG de 30/11 é o da IATF de 30/10, não o do cio de dez dias antes
+    assert a1["codigo"] == "difere" and a1["rodada"] == 1
+    assert any("R2 em 20/11" in a for a in a1["avisos"])
+    assert a2["codigo"] == "erro" and "menos de 21 dias" in a2["msg"]
+    assert _lancar(client, fid, det["folha"]).status_code == 200
+    ias = _ias(db_path, matrizes["A1"])
+    assert (ias[1]["dg"], ias[2]["dg"]) == ("P", None)
+
+
+def test_erro_no_lancamento_desfaz_tudo_e_a_folha_continua_aberta(
+        client, db_path, matrizes, monkeypatch):
+    fid, det = _enviar(client, monkeypatch, _leitura(
+        "iatf", [_linha("A1", "Touro A"), _linha("A2", "Touro A")], data="2026-10-30"))
+
+    def gravar_e_falhar(db, estacao, folha, usuario_id=None):
+        db.execute("INSERT INTO estacao_ias (matriz_id, rodada, data_ia) VALUES (?,1,'2026-10-30')",
+                   (matrizes["A1"],))
+        raise fotos.ErroDados("falhou no meio")
+    monkeypatch.setattr(fotos, "lancar", gravar_e_falhar)
+    r = _lancar(client, fid, det["folha"])
+    assert r.status_code == 400 and r.json["erro"] == "falhou no meio"
+    assert _sql(db_path, "SELECT COUNT(*) n FROM estacao_ias")[0]["n"] == 0
+    assert client.get(f"/estacao/api/fotos/{fid}").json["foto"]["status"] == "conferir"
+
+
 def test_te_cadastra_receptora_e_aspiracao(client, db_path, matrizes, monkeypatch):
     leitura = _leitura("te", [
         _linha("R100", "Touro A", doadora="a4", dg="P", sexo="F"),
