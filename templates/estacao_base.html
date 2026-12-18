@@ -31,5 +31,6 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/estacao.js') }}"></script>
+<script src="{{ url_for('static', filename='js/estacao-tabelas.js') }}"></script>
 {% if estacao or aba == 'config' %}{% block estacao_scripts %}{% endblock %}{% endif %}
 {% endblock %}

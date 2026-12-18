@@ -21,14 +21,16 @@
             <table class="data-table est-tabela est-iatf">
                 <thead><tr>
                     <th style="width:32px"><input type="checkbox" id="selTodas" aria-label="Selecionar todas as matrizes da lista"></th>
-                    <th>Brinco</th><th class="c-cat">Categoria / lote</th><th class="c-plano">Sêmen planejado</th>
+                    <th>Brinco</th><th class="c-cat">Categoria</th><th class="c-cat">Lote</th><th class="c-plano">Sêmen planejado</th>
                     <th>R1</th><th>R2</th><th>R3</th><th>Repasse</th><th>Resultado</th><th class="c-parto">Parto previsto</th><th class="acoes"></th>
                 </tr></thead>
                 <tbody id="tMatrizes"></tbody>
             </table>
         </div>
         <p class="est-nota">Marque as matrizes e use a barra que aparece embaixo para lançar a IA ou o DG de todas de uma vez.
-            Os botões P e V em cada rodada gravam o diagnóstico daquela matriz na hora (clique de novo para desfazer). Toque no brinco para abrir a ficha completa.</p>
+            Os botões P e V em cada rodada gravam o diagnóstico daquela matriz na hora (clique de novo para desfazer). Toque no brinco para abrir a ficha completa.
+            Clique no título de uma coluna para ordenar; o funil ao lado filtra por ela.
+            Vaca pega no cio depois da IATF: marque-a, use Lançar IA e escolha "Cio de retorno".</p>
     </div>
 </div>
 
@@ -36,6 +38,7 @@
     <span><span class="n" id="barraN">0</span> selecionada(s)</span>
     <span class="espaco"></span>
     <button class="btn btn-red btn-sm" onclick="abrirIaMassa()">Lançar IA</button>
+    <button class="btn btn-outline btn-sm" onclick="abrirIaMassa('cio')">Cio de retorno</button>
     <button class="btn btn-outline btn-sm" onclick="abrirDgMassa()">Lançar DG</button>
     <button class="btn btn-outline btn-sm" onclick="limparSelecao()">Limpar</button>
 </div>
@@ -46,22 +49,37 @@
         <h3 id="mIaT">Lançar IA</h3>
         <p class="sub" id="mIaSub"></p>
         <form id="fIa" class="est-form" onsubmit="salvarIaMassa(event)">
-            <div class="est-campo cheio"><span class="est-rotulo">Rodada</span>
+            <div class="est-campo cheio"><span class="est-rotulo">Tipo de inseminação</span>
+                <div class="est-opcoes">
+                    <label><input type="radio" name="tipo" value="iatf" checked> IATF (protocolo)</label>
+                    <label><input type="radio" name="tipo" value="cio"> Cio de retorno (vaca pega no cio)</label>
+                </div>
+                <div class="dica" id="iaTipoDica"></div></div>
+            <div class="est-campo cheio" id="iaRodadaCampo"><span class="est-rotulo">Rodada</span>
                 <div class="est-opcoes">
                     <label><input type="radio" name="rodada" value="1"> R1</label>
                     <label><input type="radio" name="rodada" value="2"> R2</label>
                     <label><input type="radio" name="rodada" value="3"> R3</label>
                 </div></div>
-            <div class="est-campo"><label for="iaData">Data da IA</label><input type="date" id="iaData" name="data_ia" required></div>
+            <div class="est-campo"><label for="iaData" id="iaDataRotulo">Data da IA</label><input type="date" id="iaData" name="data_ia" required></div>
             <div class="est-campo"><label for="iaIns">Inseminador</label><input id="iaIns" name="inseminador" list="dlInseminadores" autocomplete="off"></div>
-            <div class="est-campo cheio"><span class="est-rotulo">Touro</span>
-                <div class="est-opcoes">
-                    <label><input type="radio" name="touro_modo" value="previsto" checked> O planejado de cada matriz</label>
-                    <label><input type="radio" name="touro_modo" value="reserva"> O sêmen reserva</label>
-                    <label><input type="radio" name="touro_modo" value="fixo"> O mesmo para todas</label>
+            <div class="est-campo cheio"><span class="est-rotulo">Sêmen usado</span>
+                <div class="est-opcoes est-opcoes-semen">
+                    <label><input type="radio" name="touro_modo" value="previsto" checked>
+                        <span><strong>Sêmen principal</strong><span class="nomes" id="iaNomesPrincipal"></span></span></label>
+                    <label><input type="radio" name="touro_modo" value="reserva">
+                        <span><strong>Sêmen reserva</strong><span class="nomes" id="iaNomesReserva"></span></span></label>
+                    <label><input type="radio" name="touro_modo" value="fixo">
+                        <span><strong>Outro touro</strong><span class="nomes">o mesmo para todas as marcadas</span></span></label>
                 </div></div>
             <div class="est-campo cheio" id="iaTouroCampo" hidden><label for="iaTouro">Touro usado</label>
                 <input id="iaTouro" name="touro" list="dlTouros" autocomplete="off"></div>
+            <details class="cheio est-detalhe" id="iaPorMatriz"><summary>Ver o sêmen de cada matriz marcada</summary>
+                <div class="est-rolagem" style="max-height:220px;overflow-y:auto">
+                    <table class="data-table est-tabela" data-fixa>
+                        <thead><tr><th>Brinco</th><th>Principal</th><th>Reserva</th><th>Última IA</th></tr></thead>
+                        <tbody id="iaLista"></tbody>
+                    </table></div></details>
             <p class="est-nota cheio" id="iaAviso" style="margin:0"></p>
             <div class="rodape cheio">
                 <button type="button" class="btn btn-outline" onclick="EST.fechar('mIa')">Cancelar</button>
@@ -127,12 +145,13 @@
                 <div class="est-grupo">Rodadas de IATF</div>
             </div>
             <div class="est-rolagem">
-                <table class="data-table est-tabela" style="min-width:640px">
-                    <thead><tr><th>Rodada</th><th>Data da IA</th><th>Touro</th><th>Inseminador</th><th style="min-width:76px">DG</th><th>Data do DG</th></tr></thead>
+                <table class="data-table est-tabela" style="min-width:760px">
+                    <thead><tr><th>Rodada</th><th style="min-width:84px">Tipo</th><th>Data da IA</th><th style="min-width:170px">Touro</th><th style="min-width:110px">Inseminador</th><th style="min-width:64px">DG</th><th>Data do DG</th></tr></thead>
                     <tbody id="tIas"></tbody>
                 </table>
             </div>
-            <p class="est-nota">Para apagar uma IA, limpe a data, o touro, o inseminador e o DG da rodada.</p>
+            <p class="est-nota">Tipo "Cio" é a IA feita em cio de retorno observado, sem protocolo (não entra no custo de hormônios).
+                Para apagar uma IA, limpe a data, o touro e o DG da rodada.</p>
             <div class="est-form quatro">
                 <div class="est-grupo">Repasse e fechamento</div>
                 <div class="est-campo"><label>Touro de repasse</label><input name="touro_repasse" list="dlTouros" autocomplete="off"></div>
@@ -193,13 +212,14 @@ function filtro() {
 
 function celulaRodada(m, r) {
     const ia = m.ias[r];
-    if (!ia) return '<td class="rodada" style="color:var(--gray40)">–</td>';
+    if (!ia) return '<td class="rodada" style="color:var(--gray40)" data-ord="" data-filtro="Sem IA">–</td>';
     const on = v => ia.dg === v ? ' on' : '';
-    return `<td class="rodada">
-        <div class="linha1">${data(ia.data_ia, true)}
+    const estado = ia.dg === 'P' ? 'Prenhe' : ia.dg === 'V' ? (ia.dg_cio ? 'Vazia (voltou ao cio)' : 'Vazia') : 'Aguardando DG';
+    return `<td class="rodada" data-ord="${esc(ia.data_ia)}" data-filtro="${estado}">
+        <div class="linha1">${data(ia.data_ia, true)}${ia.tipo === 'Cio' ? '<span class="est-cio" title="IA em cio de retorno (sem protocolo)">cio</span>' : ''}
             <span class="est-dg" role="group" aria-label="DG da R${r} de ${esc(m.brinco)}">
                 <button type="button" class="p${on('P')}" data-dg="P" data-r="${r}" data-id="${m.id}" aria-pressed="${ia.dg === 'P'}" title="Prenhe">P</button>
-                <button type="button" class="v${on('V')}" data-dg="V" data-r="${r}" data-id="${m.id}" aria-pressed="${ia.dg === 'V'}" title="Vazia">V</button>
+                <button type="button" class="v${on('V')}" data-dg="V" data-r="${r}" data-id="${m.id}" aria-pressed="${ia.dg === 'V'}" title="${ia.dg_cio ? 'Vazia: voltou ao cio em ' + data(ia.data_dg) : 'Vazia'}">V</button>
             </span></div>
         <div class="touro" title="${esc(ia.touro || '')}${ia.inseminador ? ' · ' + esc(ia.inseminador) : ''}">${esc(ia.touro) || '<em>sem touro</em>'}</div>
     </td>`;
@@ -218,25 +238,37 @@ function desenhar() {
             : (m.dg_final ? `<div class="linha1">DG final ${esc(m.dg_final)}</div>` : '<span style="color:var(--gray40)">–</span>');
         return `<tr class="${selecao.has(m.id) ? 'sel' : ''}" data-id="${m.id}">
             <td><input type="checkbox" class="sel" data-id="${m.id}" ${selecao.has(m.id) ? 'checked' : ''} aria-label="Selecionar ${esc(m.brinco)}"></td>
-            <td><button type="button" class="brinco" data-editar="${m.id}" title="Abrir a ficha">${esc(m.brinco)}</button>
+            <td data-ord="${esc(m.brinco)}"><button type="button" class="brinco" data-editar="${m.id}" title="Abrir a ficha">${esc(m.brinco)}</button>
                 ${m.animal ? `<span class="sub c-cat">${esc(m.animal)}</span>` : ''}<span class="sub so-mobile">${esc(m.lote) || 'sem lote'}</span>
                 <span class="sub so-mobile">${esc(plano) || 'sem touro'}</span></td>
-            <td class="c-cat">${esc(m.categoria) || '–'}<span class="sub">${esc(m.lote) || 'sem lote'}${m.doadora ? ' · doadora' : ''}</span></td>
-            <td class="plano c-plano">${esc(plano) || '–'}${m.semen_reserva ? `<span class="sub">reserva: ${esc(m.semen_reserva)}</span>` : ''}</td>
+            <td class="c-cat" data-ord="${esc(m.categoria || '')}" data-filtro="${esc(m.categoria || '')}">${esc(m.categoria) || '–'}${m.doadora ? '<span class="sub">doadora</span>' : ''}</td>
+            <td class="c-cat">${esc(m.lote) || '–'}</td>
+            <td class="plano c-plano" data-ord="${esc(plano || '')}" data-filtro="${esc(plano || '')}">${esc(plano) || '–'}${m.semen_reserva ? `<span class="sub">reserva: ${esc(m.semen_reserva)}</span>` : ''}</td>
             ${celulaRodada(m, '1')}${celulaRodada(m, '2')}${celulaRodada(m, '3')}
             <td class="rodada">${repasse}</td>
-            <td>${EST.tag(m.resultado)}${m.alerta ? `<div style="margin-top:3px">${EST.tag(m.alerta)}</div>` : ''}</td>
-            <td class="num c-parto" style="text-align:left">${data(m.parto_previsto)}</td>
+            <td data-ord="${esc(m.resultado)}" data-filtro="${esc(m.resultado)}">${EST.tag(m.resultado)}${m.alerta ? `<div style="margin-top:3px">${EST.tag(m.alerta)}</div>` : ''}</td>
+            <td class="num c-parto" style="text-align:left" data-ord="${esc(m.parto_previsto || '')}">${data(m.parto_previsto)}</td>
             <td class="acoes"><button type="button" class="est-link" data-editar="${m.id}">Editar</button></td>
         </tr>`;
-    }).join('') : '<tr><td colspan="11" style="text-align:center;color:var(--gray40);padding:32px">Nenhuma matriz neste filtro.</td></tr>';
+    }).join('') : '<tr><td colspan="12" style="text-align:center;color:var(--gray40);padding:32px">Nenhuma matriz neste filtro.</td></tr>';
 
+    marcarTodas();
+    document.getElementById('barraN').textContent = selecao.size;
+    document.getElementById('barra').classList.toggle('visivel', selecao.size > 0);
+}
+function marcarTodas() {
     const todas = document.getElementById('selTodas');
     const marcadas = visiveis.filter(m => selecao.has(m.id)).length;
     todas.checked = visiveis.length > 0 && marcadas === visiveis.length;
     todas.indeterminate = marcadas > 0 && marcadas < visiveis.length;
-    document.getElementById('barraN').textContent = selecao.size;
-    document.getElementById('barra').classList.toggle('visivel', selecao.size > 0);
+}
+/* O filtro das colunas esconde linhas: "selecionar todas" e a contagem valem só para as que sobraram */
+function aoFiltrarColunas() {
+    const naTela = new Set([...document.querySelectorAll('#tMatrizes tr[data-id]')]
+        .filter(tr => !tr.hidden).map(tr => Number(tr.dataset.id)));
+    visiveis = filtro().filter(m => naTela.has(m.id));
+    document.getElementById('contagem').textContent = `Mostrando ${visiveis.length} de ${MATRIZES.length} matrizes.`;
+    marcarTodas();
 }
 
 async function carregar() {
@@ -275,24 +307,78 @@ function proximaRodada(sel) {
     for (const r of ['1', '2', '3']) if (sel.some(m => !m.ias[r])) return r;
     return '3';
 }
+/* "CIA MOGNO (12) · CIA LANDI (3)": quais touros estão por trás de uma opção */
+function resumoNomes(nomes) {
+    const c = new Map();
+    nomes.forEach(n => c.set(n || '', (c.get(n || '') || 0) + 1));
+    const itens = [...c.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+    const um = ([n, q]) => (n || 'sem touro definido') + (nomes.length > 1 ? ` (${q})` : '');
+    return itens.slice(0, 4).map(um).join(' · ') + (itens.length > 4 ? ` · +${itens.length - 4} touro(s)` : '');
+}
+function ultimaIa(m) {
+    for (const r of ['3', '2', '1']) if (m.ias[r]) return { r, ...m.ias[r] };
+    return null;
+}
 function avisoIa() {
     const f = document.getElementById('fIa');
-    const r = EST.ler(f).rodada;
+    const d = EST.ler(f);
     const sel = selecionadas();
-    const ja = sel.filter(m => m.ias[r]).length;
-    const prenhes = sel.filter(m => m.prenhe_final).length;
+    const cio = d.tipo === 'cio';
+    const r = d.rodada;
+    document.getElementById('iaRodadaCampo').hidden = cio;
+    document.getElementById('iaDataRotulo').textContent = cio ? 'Data do cio (dia da IA)' : 'Data da IA';
+    document.getElementById('iaTipoDica').textContent = cio
+        ? 'A IA entra na próxima rodada de cada vaca e a inseminação anterior fica como Vazia (V) nessa data. '
+          + 'Como não usa protocolo, não entra no custo de hormônios.'
+        : '';
+    document.getElementById('iaTouroCampo').hidden = d.touro_modo !== 'fixo';
+    document.querySelector('#fIa button[type=submit]').textContent = cio ? 'Lançar cio de retorno' : 'Lançar IA';
+
     const partes = [];
-    if (ja) partes.push(`${ja} já têm IA na R${r}: a data e o touro serão substituídos (o DG é mantido).`);
-    if (prenhes) partes.push(`${prenhes} estão prenhes.`);
+    if (cio) {
+        const [ini, fim] = OPCOES.cio_retorno || [18, 24];
+        let prenhes = 0, cheias = 0, semIa = 0;
+        const fora = [];
+        sel.forEach(m => {
+            const u = ultimaIa(m);
+            if (!u) { semIa++; return; }
+            if (u.r === '3') { cheias++; return; }
+            if (u.dg === 'P') { prenhes++; return; }
+            if (!d.data_ia) return;
+            const dias = Math.round((new Date(d.data_ia) - new Date(u.data_ia)) / 864e5);
+            if (dias < ini || dias > fim) fora.push(`${m.brinco} (${dias} dias)`);
+        });
+        if (prenhes) partes.push(`${prenhes} com DG prenhe na última IA: fica(m) de fora. Se houve perda, corrija o DG antes.`);
+        if (cheias) partes.push(`${cheias} já com as 3 rodadas: fica(m) de fora.`);
+        if (semIa) partes.push(`${semIa} ainda sem IA: entra(m) como IA em cio na R1.`);
+        if (fora.length) partes.push(`Intervalo fora do normal do cio de retorno (${ini} a ${fim} dias após a IA): `
+            + `${fora.slice(0, 6).join(', ')}${fora.length > 6 ? '…' : ''}. Confira a data.`);
+    } else {
+        const ja = sel.filter(m => m.ias[r]).length;
+        const prenhes = sel.filter(m => m.prenhe_final).length;
+        if (ja) partes.push(`${ja} já têm IA na R${r}: a data e o touro serão substituídos (o DG é mantido).`);
+        if (prenhes) partes.push(`${prenhes} estão prenhes.`);
+    }
     document.getElementById('iaAviso').textContent = partes.join(' ');
-    document.getElementById('iaTouroCampo').hidden = EST.ler(f).touro_modo !== 'fixo';
 }
-function abrirIaMassa() {
+function abrirIaMassa(tipo) {
     const sel = selecionadas();
     const f = document.getElementById('fIa');
-    EST.preencher(f, { rodada: proximaRodada(sel), data_ia: EST.hoje(), touro_modo: 'previsto',
-                       inseminador: localStorage.getItem('estInseminador') || '' });
-    document.getElementById('mIaSub').textContent = `${sel.length} matriz(es) selecionada(s).`;
+    EST.preencher(f, { tipo: tipo || 'iatf', rodada: proximaRodada(sel), data_ia: EST.hoje(), touro_modo: 'previsto',
+                       inseminador: OPCOES.inseminador_padrao || '' });
+    document.getElementById('mIaSub').textContent = sel.length === 1
+        ? `Matriz ${sel[0].brinco}${sel[0].animal ? ' · ' + sel[0].animal : ''}.` : `${sel.length} matrizes selecionadas.`;
+    const semReserva = sel.filter(m => !m.semen_reserva).length;
+    document.getElementById('iaNomesPrincipal').textContent = resumoNomes(sel.map(m => m.touro_previsto || m.semen_principal));
+    document.getElementById('iaNomesReserva').textContent = resumoNomes(sel.map(m => m.semen_reserva || m.semen_principal))
+        + (semReserva ? ` · ${semReserva} sem reserva (vai o principal)` : '');
+    document.getElementById('iaLista').innerHTML = sel.map(m => {
+        const u = ultimaIa(m);
+        return `<tr><td><strong>${esc(m.brinco)}</strong></td><td>${esc(m.touro_previsto || m.semen_principal) || '–'}</td>
+            <td>${esc(m.semen_reserva) || '–'}</td>
+            <td>${u ? `R${u.r} ${data(u.data_ia, true)} · ${esc(u.touro) || 'sem touro'}${u.dg ? ' · ' + u.dg : ''}` : 'sem IA'}</td></tr>`;
+    }).join('');
+    document.getElementById('iaPorMatriz').open = sel.length <= 3;
     avisoIa();
     EST.abrir('mIa');
 }
@@ -302,11 +388,11 @@ async function salvarIaMassa(ev) {
     d.ids = [...selecao];
     const r = await EST.tentar(() => EST.post('/iatf/ia-em-massa', d));
     if (!r) return;
-    if (d.inseminador) localStorage.setItem('estInseminador', d.inseminador);
     EST.fechar('mIa');
-    EST.aviso(r.sem_touro.length
-        ? `${r.lancadas} IA(s) lançada(s). Sem touro definido: ${r.sem_touro.join(', ')}.`
-        : `${r.lancadas} IA(s) lançada(s) na R${d.rodada}.`, r.sem_touro.length > 0);
+    const partes = [d.tipo === 'cio' ? `${r.lancadas} IA(s) em cio de retorno lançada(s).` : `${r.lancadas} IA(s) lançada(s) na R${d.rodada}.`];
+    if (r.sem_touro.length) partes.push(`Sem touro definido: ${r.sem_touro.join(', ')}.`);
+    if (r.fora.length) partes.push('Ficaram de fora: ' + r.fora.map(x => `${x.brinco} (${x.motivo})`).join(' '));
+    EST.aviso(partes.join(' '), r.sem_touro.length > 0 || r.fora.length > 0);
     selecao.clear();
     await carregar();
 }
@@ -346,6 +432,8 @@ function linhasIa(m) {
         const ia = (m && m.ias[r]) || {};
         const v = c => esc(ia[c] || '');
         return `<tr data-ia="${r}"><td><strong>R${r}</strong></td>
+            <td><select data-campo="tipo" aria-label="Tipo da IA R${r}"><option value="IATF">IATF</option>
+                <option value="Cio"${ia.tipo === 'Cio' ? ' selected' : ''}>Cio</option></select></td>
             <td><input type="date" data-campo="data_ia" value="${v('data_ia')}" aria-label="Data da IA R${r}"></td>
             <td><input data-campo="touro" value="${v('touro')}" list="dlTouros" autocomplete="off" aria-label="Touro R${r}"></td>
             <td><input data-campo="inseminador" value="${v('inseminador')}" list="dlInseminadores" autocomplete="off" aria-label="Inseminador R${r}"></td>
@@ -431,6 +519,8 @@ document.addEventListener('DOMContentLoaded', () => {
         desenhar();
     });
     document.getElementById('fIa').addEventListener('change', avisoIa);
+    document.getElementById('iaData').addEventListener('input', avisoIa);
+    document.querySelector('table.est-iatf').addEventListener('est:tabela', aoFiltrarColunas);
     document.getElementById('fDg').addEventListener('change', avisoDg);
     carregar().catch(e => EST.aviso(e.message, true));
 });

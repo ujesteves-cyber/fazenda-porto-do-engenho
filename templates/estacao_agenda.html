@@ -12,7 +12,7 @@
             <div class="est-campo"><label for="fLote">Lote</label><select id="fLote"></select></div>
             <div class="est-campo"><label for="fTipo">Manejo</label><select id="fTipo">
                 <option value="">Todos</option><option value="d0">D0</option><option value="d8">D8</option>
-                <option value="ia">IATF</option><option value="dg">DG</option><option value="opu">Aspiração</option>
+                <option value="ia">IATF</option><option value="cio">Cio de retorno</option><option value="dg">DG</option><option value="opu">Aspiração</option>
                 <option value="te">TE</option></select></div>
         </div>
         <p class="est-nota" id="contagem" style="margin:0 0 8px"></p>
@@ -79,8 +79,9 @@ function desenhar() {
             : 'Sem manejos ainda. Lance as IAs ou informe o D0 dos lotes abaixo.'}</td></tr>`;
 
     document.getElementById('tLotes').innerHTML = D.lotes.length ? D.lotes.map(l => `<tr>
-        <td><strong>${esc(l.nome)}</strong><span class="sub">${l.matrizes} matriz(es)</span></td><td class="num">${num(l.aptas)}</td>
-        <td>${l.id ? `<input type="date" class="est-inline" style="width:150px" data-lote="${l.id}" value="${esc(l.d0_r1 || '')}" aria-label="D0 da R1 do lote ${esc(l.nome)}">`
+        <td data-ord="${esc(l.nome)}" data-filtro="${esc(l.nome)}"><strong>${esc(l.nome)}</strong><span class="sub">${l.matrizes} matriz(es)${l.id
+            ? ` · <button type="button" class="est-link" data-renomear="${l.id}" data-nome="${esc(l.nome)}">renomear</button>` : ''}</span></td><td class="num">${num(l.aptas)}</td>
+        <td data-ord="${esc(l.d0_r1 || '')}" data-filtro="${l.d0_r1 ? data(l.d0_r1) : ''}">${l.id ? `<input type="date" class="est-inline" style="width:150px" data-lote="${l.id}" value="${esc(l.d0_r1 || '')}" aria-label="D0 da R1 do lote ${esc(l.nome)}">`
                    : '<span class="sub">lote sem cadastro</span>'}</td>
         ${l.rodadas.map(celulaRodada).join('')}
         <td class="num">${pct(l.acumulada_iatf)}</td></tr>`).join('')
@@ -96,6 +97,13 @@ async function carregar() {
 
 document.addEventListener('DOMContentLoaded', () => {
     ['fPeriodo', 'fLote', 'fTipo'].forEach(id => document.getElementById(id).addEventListener('change', desenhar));
+    document.getElementById('tLotes').addEventListener('click', async e => {
+        const b = e.target.closest('[data-renomear]');
+        if (!b) return;
+        const nome = prompt(`Novo nome do lote ${b.dataset.nome} (as matrizes e receptoras do lote acompanham):`, b.dataset.nome);
+        if (!nome || nome.trim().toUpperCase() === b.dataset.nome) return;
+        if (await EST.tentar(() => EST.put(`/lotes/${b.dataset.renomear}`, { nome }), 'Lote renomeado.')) await carregar();
+    });
     document.getElementById('tLotes').addEventListener('change', async e => {
         const id = e.target.dataset.lote;
         if (!id) return;

@@ -130,6 +130,12 @@
                 <thead><tr><th>Inseminador</th><th class="num">IAs</th><th class="num">Diagn.</th><th class="num">Prenhes</th><th class="num">Taxa</th><th class="num">% das IAs</th></tr></thead>
                 <tbody id="tInseminador"></tbody>
             </table>
+            <h3 class="est-subtitulo">IATF × cio de retorno</h3>
+            <table class="data-table est-tabela">
+                <thead><tr><th>Tipo de inseminação</th><th class="num">IAs</th><th class="num">Diagn.</th><th class="num">Prenhes</th><th class="num">Taxa</th><th class="num">% das IAs</th></tr></thead>
+                <tbody id="tTipo"></tbody>
+            </table>
+            <p class="est-nota" id="notaTipo"></p>
         </div>
     </div>
     <div class="panel">
@@ -378,6 +384,13 @@ function desenhar(d) {
          <td class="num">${num(i.prenhes)}</td><td class="num">${pct(i.taxa)}</td><td class="num">${pct(i.pct_ias)}</td></tr>`).join('')
         : vazio(6, 'Nenhuma IA lançada.');
 
+    document.getElementById('tTipo').innerHTML = d.por_tipo.map(t =>
+        `<tr><td>${esc(t.tipo)}</td><td class="num">${num(t.ias)}</td><td class="num">${num(t.diagnosticadas)}</td>
+        <td class="num">${num(t.prenhes)}</td><td class="num">${pct(t.taxa)}</td><td class="num">${pct(t.pct_ias)}</td></tr>`).join('');
+    const cio = d.por_tipo.find(t => t.intervalo_medio !== null && t.intervalo_medio !== undefined);
+    document.getElementById('notaTipo').textContent = cio
+        ? `Cio de retorno: em média ${num(cio.intervalo_medio, 1)} dias depois da IA anterior. IA em cio não usa protocolo (sem custo de hormônios).`
+        : 'Cio de retorno é a vaca pega no cio depois da IATF e inseminada sem protocolo. Lance na tela IATF.';
     document.getElementById('tDoadoras').innerHTML = d.te_doadoras.length ? d.te_doadoras.map(x =>
         `<tr><td>${esc(x.doadora)}${x.animal ? `<span class="sub">${esc(x.animal)}</span>` : ''}</td><td class="num">${num(x.aspiracoes)}</td>
          <td class="num">${num(x.embrioes)}</td><td class="num">${num(x.embrioes_por_aspiracao, 1)}</td><td class="num">${num(x.transferidos)}</td>
