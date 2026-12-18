@@ -214,15 +214,15 @@ def resultado_matriz(situacao, dgs, tem_ia, dg_final, perda):
     p1, p2, p3 = dgs.get(1), dgs.get(2), dgs.get(3)
     teve_p = "P" in (p1, p2, p3)
     if perda or (dg_final == "V" and teve_p):
-        return "Prenhe repasse" if dg_final == "P" else "Perda gestacional"
+        return "Prenhez repasse" if dg_final == "P" else "Perda gestacional"
     if p1 == "P":
-        return "Prenhe R1"
+        return "Prenhez R1"
     if p2 == "P":
-        return "Prenhe R2"
+        return "Prenhez R2"
     if p3 == "P":
-        return "Prenhe R3"
+        return "Prenhez R3"
     if dg_final == "P":
-        return "Prenhe repasse"
+        return "Prenhez repasse"
     if dg_final == "V":
         return "Vazia final"
     if p3 == "V":
@@ -265,7 +265,7 @@ def avaliar_matriz(m, p, precos, prot, hoje):
     rodada_prenhez = touro_prenhez = None
     concepcao = None
     # só matriz apta tem resultado calculado; nas demais ele é a situação (texto livre)
-    if situacao == "Apta" and resultado.startswith("Prenhe "):
+    if situacao == "Apta" and resultado.startswith("Prenhez "):
         rodada_prenhez = resultado.split(" ", 1)[1]
         if rodada_prenhez == "repasse":
             touro_prenhez = m.get("touro_repasse")
@@ -353,7 +353,7 @@ def avaliar_te(te, p, prot, hoje):
     if perda:
         status = "Perda"
     elif dg == "P":
-        status = "Prenhe"
+        status = "Prenha"
     elif dg == "V":
         status = "Vazia"
     elif limite and hoje > limite:
@@ -391,7 +391,7 @@ def avaliar_aspiracoes(est, p, prot, precos, tes_av):
         cong = a.get("congelados")
         viaveis = a.get("oocitos_viaveis")
         fresco = sum(1 for te, _ in ligadas if te.get("tipo") == "Fresco")
-        prenhezes = sum(1 for _, av in ligadas if av["status"] == "Prenhe")
+        prenhezes = sum(1 for _, av in ligadas if av["status"] == "Prenha")
         n_p = sum(1 for te, _ in ligadas if te.get("dg") == "P")
         n_v = sum(1 for te, _ in ligadas if te.get("dg") == "V")
         custo = None
@@ -425,13 +425,13 @@ def avaliar_receptoras(est, tes_av):
     out = []
     for r in est.get("receptoras") or []:
         avs = por_rec.get(r.get("id"), [])
-        prenhezes = sum(1 for av in avs if av["status"] == "Prenhe")
+        prenhezes = sum(1 for av in avs if av["status"] == "Prenha")
         aguardando = sum(1 for av in avs if av["status"] in ("Aguardando DG", "DG atrasado"))
         situacao = r.get("situacao") or "Apta"
         if situacao != "Apta":
             status = situacao
         elif prenhezes:
-            status = "Prenhe TE"
+            status = "Prenha TE"
         elif aguardando:
             status = "Aguardando DG"
         elif avs:
@@ -484,7 +484,7 @@ def te_por_doadora(asp_av, tes_av):
         ln = linha(te["doadora"])
         ln["transferidos"] += 1
         ln["custo"] += av["custo_receptora"]
-        if av["status"] == "Prenhe":
+        if av["status"] == "Prenha":
             ln["prenhezes"] += 1
         if te.get("dg") == "P":
             ln["_p"] += 1
@@ -541,7 +541,7 @@ def tabela_semen(est, p, tes_av):
             if feita:
                 c["fiv_feita"][norm(t)] += 1
     for te, av in tes_av:
-        if av["status"] == "Prenhe":
+        if av["status"] == "Prenha":
             c["prenhes_te"][norm(te.get("touro"))] += 1
 
     nomes = {}
@@ -754,10 +754,10 @@ def _situacao(avs):
     aptas = sum(res.values())
     aguardando = sum(res[f"Aguardando DG R{r}"] for r in RODADAS)
     linhas = [
-        ("Prenhe R1", res["Prenhe R1"], "prenhe"),
-        ("Prenhe R2", res["Prenhe R2"], "prenhe"),
-        ("Prenhe R3", res["Prenhe R3"], "prenhe"),
-        ("Prenhe no repasse", res["Prenhe repasse"], "prenhe"),
+        ("Prenhez R1", res["Prenhez R1"], "prenhe"),
+        ("Prenhez R2", res["Prenhez R2"], "prenhe"),
+        ("Prenhez R3", res["Prenhez R3"], "prenhe"),
+        ("Prenhez no repasse", res["Prenhez repasse"], "prenhe"),
         ("Aguardando DG", aguardando, "aguardando"),
         ("Vazia, segue para nova rodada", res["Vazia R1"] + res["Vazia R2"], "vazia"),
         ("Vazia após a R3", res["Vazia R3"], "vazia"),
@@ -769,8 +769,8 @@ def _situacao(avs):
                 for n, q, g in linhas]
     acum = 0
     acumulada = []
-    for rotulo, chave in (("Após a R1", "Prenhe R1"), ("Após a R2", "Prenhe R2"),
-                          ("Após a R3", "Prenhe R3"), ("Com o repasse", "Prenhe repasse")):
+    for rotulo, chave in (("Após a R1", "Prenhez R1"), ("Após a R2", "Prenhez R2"),
+                          ("Após a R3", "Prenhez R3"), ("Com o repasse", "Prenhez repasse")):
         acum += res[chave]
         acumulada.append({"nome": rotulo, "matrizes": acum, "pct": taxa(acum, aptas)})
     return situacao, acumulada
@@ -895,8 +895,8 @@ def custos(est, p, prot, pares, tes_av, semen):
     }
 
     prenhes_iatf = sum(av["prenhe_iatf"] for av in avs)
-    prenhes_repasse = sum(1 for av in avs if av["resultado"] == "Prenhe repasse")
-    prenhes_te = sum(1 for _, av in tes_av if av["status"] == "Prenhe")
+    prenhes_repasse = sum(1 for av in avs if av["resultado"] == "Prenhez repasse")
+    prenhes_te = sum(1 for _, av in tes_av if av["status"] == "Prenha")
     prenhezes = prenhes_iatf + prenhes_repasse + prenhes_te
     custo_iatf = (
         ap_semen_iatf + apropriado["Hormônios e implantes"]

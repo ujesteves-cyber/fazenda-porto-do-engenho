@@ -103,7 +103,7 @@
                 </div></div>
             <div class="est-campo cheio"><span class="est-rotulo">Resultado</span>
                 <div class="est-opcoes">
-                    <label><input type="radio" name="dg" value="P" checked> P · Prenhe</label>
+                    <label><input type="radio" name="dg" value="P" checked> P · Prenha</label>
                     <label><input type="radio" name="dg" value="V"> V · Vazia</label>
                     <label><input type="radio" name="dg" value=""> Limpar o DG</label>
                 </div></div>
@@ -156,7 +156,7 @@
                 <div class="est-grupo">Repasse e fechamento</div>
                 <div class="est-campo"><label>Touro de repasse</label><input name="touro_repasse" list="dlTouros" autocomplete="off"></div>
                 <div class="est-campo"><label>DG final</label><select name="dg_final">
-                    <option value="">–</option><option value="P">P · Prenhe</option><option value="V">V · Vazia</option></select></div>
+                    <option value="">–</option><option value="P">P · Prenha</option><option value="V">V · Vazia</option></select></div>
                 <div class="est-campo"><label>Concepção no repasse</label><input type="date" name="concepcao_repasse"></div>
                 <div class="est-campo" style="align-self:end"><label class="est-check">
                     <input type="checkbox" name="perda_gestacional"> Perda gestacional</label></div>
@@ -186,7 +186,7 @@ const CHIPS = [
     ['aguardando', 'Aguardando DG', m => m.resultado.startsWith('Aguardando')],
     ['atrasado', 'DG atrasado', m => m.alerta === 'DG atrasado'],
     ['ressinc', 'Vazias para ressincronizar', m => m.resultado === 'Vazia R1' || m.resultado === 'Vazia R2'],
-    ['prenhes', 'Prenhes', m => m.prenhe_final],
+    ['prenhes', 'Prenhas', m => m.prenhe_final],
     ['fora', 'Doadoras e não aptas', m => !m.apta],
 ];
 
@@ -214,11 +214,11 @@ function celulaRodada(m, r) {
     const ia = m.ias[r];
     if (!ia) return '<td class="rodada" style="color:var(--gray40)" data-ord="" data-filtro="Sem IA">–</td>';
     const on = v => ia.dg === v ? ' on' : '';
-    const estado = ia.dg === 'P' ? 'Prenhe' : ia.dg === 'V' ? (ia.dg_cio ? 'Vazia (voltou ao cio)' : 'Vazia') : 'Aguardando DG';
+    const estado = ia.dg === 'P' ? 'Prenha' : ia.dg === 'V' ? (ia.dg_cio ? 'Vazia (voltou ao cio)' : 'Vazia') : 'Aguardando DG';
     return `<td class="rodada" data-ord="${esc(ia.data_ia)}" data-filtro="${estado}">
         <div class="linha1">${data(ia.data_ia, true)}${ia.tipo === 'Cio' ? '<span class="est-cio" title="IA em cio de retorno (sem protocolo)">cio</span>' : ''}
             <span class="est-dg" role="group" aria-label="DG da R${r} de ${esc(m.brinco)}">
-                <button type="button" class="p${on('P')}" data-dg="P" data-r="${r}" data-id="${m.id}" aria-pressed="${ia.dg === 'P'}" title="Prenhe">P</button>
+                <button type="button" class="p${on('P')}" data-dg="P" data-r="${r}" data-id="${m.id}" aria-pressed="${ia.dg === 'P'}" title="Prenha">P</button>
                 <button type="button" class="v${on('V')}" data-dg="V" data-r="${r}" data-id="${m.id}" aria-pressed="${ia.dg === 'V'}" title="${ia.dg_cio ? 'Vazia: voltou ao cio em ' + data(ia.data_dg) : 'Vazia'}">V</button>
             </span></div>
         <div class="touro" title="${esc(ia.touro || '')}${ia.inseminador ? ' · ' + esc(ia.inseminador) : ''}">${esc(ia.touro) || '<em>sem touro</em>'}</div>
@@ -348,7 +348,7 @@ function avisoIa() {
             const dias = Math.round((new Date(d.data_ia) - new Date(u.data_ia)) / 864e5);
             if (dias < ini || dias > fim) fora.push(`${m.brinco} (${dias} dias)`);
         });
-        if (prenhes) partes.push(`${prenhes} com DG prenhe na última IA: fica(m) de fora. Se houve perda, corrija o DG antes.`);
+        if (prenhes) partes.push(`${prenhes} com DG prenha na última IA: fica(m) de fora. Se houve perda, corrija o DG antes.`);
         if (cheias) partes.push(`${cheias} já com as 3 rodadas: fica(m) de fora.`);
         if (semIa) partes.push(`${semIa} ainda sem IA: entra(m) como IA em cio na R1.`);
         if (fora.length) partes.push(`Intervalo fora do normal do cio de retorno (${ini} a ${fim} dias após a IA): `
@@ -357,7 +357,7 @@ function avisoIa() {
         const ja = sel.filter(m => m.ias[r]).length;
         const prenhes = sel.filter(m => m.prenhe_final).length;
         if (ja) partes.push(`${ja} já têm IA na R${r}: a data e o touro serão substituídos (o DG é mantido).`);
-        if (prenhes) partes.push(`${prenhes} estão prenhes.`);
+        if (prenhes) partes.push(`${prenhes} estão prenhas.`);
     }
     document.getElementById('iaAviso').textContent = partes.join(' ');
 }

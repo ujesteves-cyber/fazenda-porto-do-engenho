@@ -45,18 +45,18 @@ def estacao(matrizes, **kw):
 @pytest.mark.parametrize("dgs,tem,final,perda,esperado", [
     ({}, {}, None, False, "Não inseminada"),
     ({}, {1: True}, None, False, "Aguardando DG R1"),
-    ({1: "P"}, {1: True}, None, False, "Prenhe R1"),
+    ({1: "P"}, {1: True}, None, False, "Prenhez R1"),
     ({1: "V"}, {1: True}, None, False, "Vazia R1"),
     ({1: "V"}, {1: True, 2: True}, None, False, "Aguardando DG R2"),
-    ({1: "V", 2: "P"}, {1: True, 2: True}, None, False, "Prenhe R2"),
+    ({1: "V", 2: "P"}, {1: True, 2: True}, None, False, "Prenhez R2"),
     ({1: "V", 2: "V"}, {1: True, 2: True}, None, False, "Vazia R2"),
-    ({1: "V", 2: "V", 3: "P"}, {1: True, 2: True, 3: True}, None, False, "Prenhe R3"),
+    ({1: "V", 2: "V", 3: "P"}, {1: True, 2: True, 3: True}, None, False, "Prenhez R3"),
     ({1: "V", 2: "V", 3: "V"}, {1: True, 2: True, 3: True}, None, False, "Vazia R3"),
-    ({1: "V", 2: "V", 3: "V"}, {1: True, 2: True, 3: True}, "P", False, "Prenhe repasse"),
+    ({1: "V", 2: "V", 3: "V"}, {1: True, 2: True, 3: True}, "P", False, "Prenhez repasse"),
     ({1: "V"}, {1: True}, "V", False, "Vazia final"),
     ({1: "P"}, {1: True}, None, True, "Perda gestacional"),
     ({1: "P"}, {1: True}, "V", False, "Perda gestacional"),
-    ({1: "P"}, {1: True}, "P", True, "Prenhe repasse"),
+    ({1: "P"}, {1: True}, "P", True, "Prenhez repasse"),
 ])
 def test_resultado_segue_a_cascata_da_planilha(dgs, tem, final, perda, esperado):
     assert calculo.resultado_matriz("Apta", dgs, tem, final, perda) == esperado
@@ -84,7 +84,7 @@ def test_matriz_prenhe_na_r2_tem_parto_custo_e_touro():
                data_nasc="2020-09-15", data_parto="2026-09-01")
     est = estacao([m], params={"custo_dg": "10"})
     av = calculo.avaliar(est, HOJE)["pares"][0][1]
-    assert av["resultado"] == "Prenhe R2"
+    assert av["resultado"] == "Prenhez R2"
     assert av["touro_prenhez"] == "TOURO B"
     assert av["concepcao"] == "2026-11-30"
     assert av["parto_previsto"] == "2027-09-19"   # 30/11/2026 + 293 dias
@@ -133,7 +133,7 @@ def test_resumo_taxas_e_prenhez_acumulada():
     assert k["aguardando_dg"] == 2
     assert k["nao_inseminadas"] == 1
     situacao = {l["nome"]: l["matrizes"] for l in r["situacao"]}
-    assert situacao["Prenhe R1"] == 2 and situacao["Aguardando DG"] == 2
+    assert situacao["Prenhez R1"] == 2 and situacao["Aguardando DG"] == 2
     assert sum(situacao.values()) == k["aptas"]
     assert r["acumulada"][-1]["matrizes"] == 2
     joao = r["por_inseminador"][0]
@@ -197,7 +197,7 @@ def test_te_status_parto_e_custo_da_receptora():
     p = calculo.params_completos({"custo_inovulacao": "100"})
     prot = calculo.custo_protocolo(PROTOCOLO)
     prenhe = calculo.avaliar_te({"data_te": "2026-11-20", "dg": "P"}, p, prot, HOJE)
-    assert prenhe["status"] == "Prenhe"
+    assert prenhe["status"] == "Prenha"
     assert prenhe["concepcao"] == "2026-11-13"
     assert prenhe["parto_previsto"] == "2027-09-02"
     assert prenhe["custo_receptora"] == pytest.approx(162.70)
@@ -237,7 +237,7 @@ def test_te_entra_no_resumo_e_no_sêmen():
     assert asp["transferidos_fresco"] == 2 and asp["sobra"] == 0
     assert asp["taxa_embrioes"] == 0.5 and asp["custo_sessao"] == pytest.approx(530)
     rec = calculo.avaliar_receptoras(est, ctx["tes_av"])[0]
-    assert rec["status"] == "Prenhe TE" and rec["n_tes"] == 2
+    assert rec["status"] == "Prenha TE" and rec["n_tes"] == 2
 
 
 def test_agenda_sai_das_ias_reais_e_do_d0_planejado():
@@ -281,7 +281,7 @@ def test_situacao_em_texto_livre_que_comeca_com_prenhe_nao_quebra():
     """A situação é texto livre na planilha: "Prenhe monta natural" não é rodada."""
     matrizes = [matriz("A1", {1: ia("2026-10-30", dg="P")}),
                 matriz("A2", situacao="Prenhe monta natural"),
-                matriz("A3", situacao="Prenhe")]
+                matriz("A3", situacao="Prenha")]
     est = estacao(matrizes)
     por_brinco = {m["brinco"]: av for m, av in calculo.avaliar(est, HOJE)["pares"]}
     assert por_brinco["A2"]["resultado"] == "Prenhe monta natural"
@@ -322,7 +322,7 @@ def test_ia_em_cio_de_retorno_nao_tem_custo_de_protocolo_nem_de_ultrassom_no_v_a
     prot = ctx["prot"]["vaca"]
     assert por_brinco["A1"]["custo_protocolo"] == pytest.approx(prot)          # só a IATF da R1
     assert por_brinco["A2"]["custo_protocolo"] == pytest.approx(2 * prot)
-    assert por_brinco["A1"]["resultado"] == "Prenhe R2"
+    assert por_brinco["A1"]["resultado"] == "Prenhez R2"
     assert por_brinco["A1"]["n_ias"] == 2
     custos = {c["categoria"]: c for c in calculo.resumo(est, HOJE)["custos"]["categorias"]}
     assert custos["Hormônios e implantes"]["apropriado"] == pytest.approx(3 * prot)

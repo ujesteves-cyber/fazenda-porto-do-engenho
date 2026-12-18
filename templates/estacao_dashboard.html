@@ -14,7 +14,7 @@
         <div class="panel-header"><h2>Prenhez por rodada de IATF</h2></div>
         <div class="panel-body">
             <div class="est-grafico"><canvas id="gRodadas" role="img" aria-label="Taxa de prenhez por rodada de IATF, comparada com a meta"></canvas></div>
-            <p class="est-nota">Taxa = prenhes ÷ diagnosticadas (P + V). Quem ainda não tem DG fica fora da taxa.</p>
+            <p class="est-nota">Taxa = prenhas ÷ diagnosticadas (P + V). Quem ainda não tem DG fica fora da taxa.</p>
         </div>
     </div>
     <div class="panel">
@@ -32,7 +32,7 @@
         <div class="panel-header"><h2>Resultado por rodada</h2></div>
         <div class="panel-body est-rolagem">
             <table class="data-table est-tabela">
-                <thead><tr><th>Rodada</th><th class="num">Expostas</th><th class="num">Diagn.</th><th class="num">Prenhes</th>
+                <thead><tr><th>Rodada</th><th class="num">Expostas</th><th class="num">Diagn.</th><th class="num">Prenhas</th>
                     <th class="num">Vazias</th><th class="num">Aguard. DG</th><th class="num">Taxa</th><th class="num">Meta</th></tr></thead>
                 <tbody id="tRodadas"></tbody>
             </table>
@@ -75,7 +75,7 @@
         <div class="panel-body est-rolagem">
             <table class="data-table est-tabela">
                 <thead><tr><th>Categoria</th><th class="num">Aptas</th><th class="num">IAs R1</th><th class="num">Taxa R1</th>
-                    <th class="num">Taxa IATF</th><th class="num">Prenhes</th><th class="num">Acum.</th></tr></thead>
+                    <th class="num">Taxa IATF</th><th class="num">Prenhas</th><th class="num">Acum.</th></tr></thead>
                 <tbody id="tCategoria"></tbody>
             </table>
         </div>
@@ -85,7 +85,7 @@
         <div class="panel-body est-rolagem">
             <table class="data-table est-tabela">
                 <thead><tr><th>Lote</th><th class="num">Aptas</th><th class="num">IAs R1</th><th class="num">Taxa R1</th>
-                    <th class="num">Taxa IATF</th><th class="num">Prenhes</th><th class="num">Acum.</th></tr></thead>
+                    <th class="num">Taxa IATF</th><th class="num">Prenhas</th><th class="num">Acum.</th></tr></thead>
                 <tbody id="tLote"></tbody>
             </table>
         </div>
@@ -114,7 +114,7 @@
     <div class="panel-header"><h2>Por touro: resultado e sêmen</h2><a href="/estacao/semen" class="btn btn-outline btn-sm">Estoque de sêmen</a></div>
     <div class="panel-body est-rolagem">
         <table class="data-table est-tabela">
-            <thead><tr><th>Touro</th><th class="num">No plano</th><th class="num">Doses IATF</th><th class="num">Diagn.</th><th class="num">Prenhes</th>
+            <thead><tr><th>Touro</th><th class="num">No plano</th><th class="num">Doses IATF</th><th class="num">Diagn.</th><th class="num">Prenhas</th>
                 <th class="num">Taxa IATF</th><th class="num">Prenhezes TE</th><th class="num">Saldo</th><th class="num">Comprar</th>
                 <th class="num">R$/dose</th><th class="num">Custo do sêmen</th><th class="num">Sêmen/prenhez</th><th>Alerta</th></tr></thead>
             <tbody id="tTouros"></tbody>
@@ -127,12 +127,12 @@
         <div class="panel-header"><h2>Por inseminador</h2></div>
         <div class="panel-body est-rolagem">
             <table class="data-table est-tabela">
-                <thead><tr><th>Inseminador</th><th class="num">IAs</th><th class="num">Diagn.</th><th class="num">Prenhes</th><th class="num">Taxa</th><th class="num">% das IAs</th></tr></thead>
+                <thead><tr><th>Inseminador</th><th class="num">IAs</th><th class="num">Diagn.</th><th class="num">Prenhas</th><th class="num">Taxa</th><th class="num">% das IAs</th></tr></thead>
                 <tbody id="tInseminador"></tbody>
             </table>
             <h3 class="est-subtitulo">IATF × cio de retorno</h3>
             <table class="data-table est-tabela">
-                <thead><tr><th>Tipo de inseminação</th><th class="num">IAs</th><th class="num">Diagn.</th><th class="num">Prenhes</th><th class="num">Taxa</th><th class="num">% das IAs</th></tr></thead>
+                <thead><tr><th>Tipo de inseminação</th><th class="num">IAs</th><th class="num">Diagn.</th><th class="num">Prenhas</th><th class="num">Taxa</th><th class="num">% das IAs</th></tr></thead>
                 <tbody id="tTipo"></tbody>
             </table>
             <p class="est-nota" id="notaTipo"></p>
@@ -253,7 +253,7 @@ function desenhar(d) {
                 tooltip: { callbacks: {
                     title: itens => iatf[itens[0].dataIndex].rodada,
                     label: ctx => { const r = iatf[ctx.dataIndex];
-                        return [`Prenhez: ${pct(r.taxa)}`, `${r.prenhes} prenhes de ${r.diagnosticadas} diagnosticadas`,
+                        return [`Prenhez: ${pct(r.taxa)}`, `${r.prenhes} prenhas de ${r.diagnosticadas} diagnosticadas`,
                                 `${r.aguardando} aguardando DG`, `Meta: ${pct(r.meta, 0)}`]; } } }
             }
         },
@@ -263,7 +263,7 @@ function desenhar(d) {
     /* Prenhez acumulada (medidor) e situação (barra segmentada) */
     const acum = k.acumulada || 0;
     document.getElementById('medidor').innerHTML = `
-        <div class="topo"><span class="est-rotulo" style="margin:0">Prenhez acumulada (prenhes ÷ aptas)</span>
+        <div class="topo"><span class="est-rotulo" style="margin:0">Prenhez acumulada (prenhas ÷ aptas)</span>
             <span class="valor">${pct(k.acumulada)}</span></div>
         <div class="trilho" role="img" aria-label="Prenhez acumulada ${pct(k.acumulada)}; meta IATF ${pct(m.meta_iatf, 0)}; meta final ${pct(m.meta_final, 0)}">
             <div class="cheio" style="width:${Math.min(100, acum * 100)}%"></div>
@@ -274,7 +274,7 @@ function desenhar(d) {
             <span class="${m.meta_final > 0.9 ? 'fim' : ''}" style="left:${Math.min(100, m.meta_final * 100 + (m.meta_final > 0.9 ? 0 : 5))}%">Final ${pct(m.meta_final, 0)}</span></div>`;
 
     const grupos = [
-        { chave: 'prenhe', nome: 'Prenhe', cor: '#1A7A3F' },
+        { chave: 'prenhe', nome: 'Prenhas', cor: '#1A7A3F' },
         { chave: 'aguardando', nome: 'Aguardando DG', cor: '#E6A817', escuro: true },
         { chave: 'vazia', nome: 'Vazia', cor: '#D01B20' },
         { chave: 'perda', nome: 'Perda gestacional', cor: '#1A1A1A' },
