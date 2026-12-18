@@ -1,0 +1,145 @@
+{% extends "estacao_base.html" %}
+
+{% block estacao %}
+<div class="kpi-grid est-kpis" id="kpis"></div>
+
+<div class="panel">
+    <div class="panel-header"><h2>Estoque e custo de sêmen por touro</h2>
+        <button class="btn btn-red btn-sm" onclick="abrirTouro()">+ Touro</button></div>
+    <div class="panel-body">
+        <div class="est-chips" id="chips" role="group" aria-label="Filtros"></div>
+        <div class="est-rolagem">
+            <table class="data-table est-tabela">
+                <thead><tr><th>Touro</th><th class="num">No plano</th><th class="num">Entradas</th><th class="num">Usadas</th>
+                    <th class="num">Saldo</th><th class="num">Ainda previsto</th><th class="num">Comprar</th><th class="num">R$/dose</th>
+                    <th class="num">Custo usado</th><th class="num">Taxa IATF</th><th>Alerta</th><th></th></tr></thead>
+                <tbody id="tTouros"></tbody>
+            </table>
+        </div>
+        <p class="est-nota" id="nota"></p>
+    </div>
+</div>
+
+<div class="est-modal" id="mTouro" role="dialog" aria-modal="true" aria-labelledby="mTouroT">
+    <div class="caixa">
+        <h3 id="mTouroT">Touro</h3>
+        <p class="sub">O preço por dose é o que entra no custo de sêmen de cada IA e de cada aspiração.</p>
+        <form id="fTouro" class="est-form" onsubmit="salvarTouro(event)">
+            <div class="est-campo cheio"><label>Touro</label><input name="touro" required autocomplete="off"></div>
+            <div class="est-campo"><label>Origem</label><input name="origem" placeholder="Central, própria…" autocomplete="off"></div>
+            <div class="est-campo"><label>Estoque inicial (doses)</label><input name="estoque_inicial" inputmode="decimal"></div>
+            <div class="est-campo"><label>Preço por dose (R$)</label><input name="preco_dose" inputmode="decimal" placeholder="Ex.: 35,00"></div>
+            <div class="est-campo"><label>Fonte do preço</label><input name="fonte_preco" placeholder="Nota, cotação…" autocomplete="off"></div>
+            <div class="rodape cheio">
+                <button type="button" class="btn btn-outline esq" id="btnExcluirTouro" onclick="excluirTouro()" hidden>Excluir</button>
+                <button type="button" class="btn btn-outline" onclick="EST.fechar('mTouro')">Cancelar</button>
+                <button type="submit" class="btn btn-red">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block estacao_scripts %}
+<script>
+const { esc, num, pct, brl } = EST;
+let D = null, editando = null, chip = 'uso';
+
+const CHIPS = [
+    ['uso', 'Em uso nesta estação', t => t.plano_principal || t.plano_reserva || t.usadas_iatf || t.usadas_fiv || t.compradas || t.fiv_planejada],
+    ['comprar', 'Comprar ou saldo negativo', t => t.comprar > 0 || t.saldo < 0],
+    ['sem_preco', 'Sem preço', t => t.preco_dose === null],
+    ['todos', 'Todos', () => true],
+];
+
+function kpi(rotulo, valor, sub, classe) {
+    return `<div class="kpi-card ${classe || 'neutro'}"><div class="kpi-label">${esc(rotulo)}</div>
+        <div class="kpi-value">${valor}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ''}</div>`;
+}
+
+function desenhar() {
+    const t = D.total, ts = D.touros;
+    const usadas = t.usadas_iatf + t.usadas_fiv;
+    document.getElementById('kpis').innerHTML = [
+        kpi('Touros', num(t.touros), `${t.com_preco} com preço por dose`, t.com_preco < t.touros ? 'alerta' : 'neutro'),
+        kpi('Doses usadas', num(usadas), `${num(t.usadas_iatf)} na IATF · ${num(t.usadas_fiv)} na FIV`),
+        kpi('Custo do sêmen usado', brl(t.custo_usado, 0), usadas ? `${brl(t.custo_usado / usadas)} por dose usada` : '', ''),
+        kpi('Doses compradas', num(t.compradas), `estoque inicial ${num(t.estoque_inicial)}`),
+        kpi('Saldo em estoque', num(t.saldo), 'inicial + compradas − usadas'),
+        kpi('Doses a comprar', num(t.comprar), `${ts.filter(x => x.comprar > 0).length} touro(s)`, t.comprar > 0 ? 'alerta' : 'neutro'),
+    ].join('');
+
+    document.getElementById('chips').innerHTML = CHIPS.map(([id, nome, f]) =>
+        `<button type="button" class="est-chip ${id === chip ? 'ativo' : ''}" data-chip="${id}" aria-pressed="${id === chip}">${esc(nome)}<b>${ts.filter(f).length}</b></button>`).join('');
+
+    const filtro = CHIPS.find(c => c[0] === chip)[2];
+    const linhas = ts.map((x, i) => [x, i]).filter(([x]) => filtro(x));
+    const sub = t => t ? `<span class="sub">${t}</span>` : '';
+    document.getElementById('tTouros').innerHTML = linhas.length ? linhas.map(([x, i]) => `<tr>
+        <td class="nome"><strong>${esc(x.touro)}</strong>${sub(esc(x.origem || ''))}${x.sem_cadastro ? sub('sem cadastro') : ''}</td>
+        <td class="num">${num(x.plano_principal)}${x.plano_reserva ? sub(`+${x.plano_reserva} reserva`) : ''}</td>
+        <td class="num">${num(x.estoque_inicial + x.compradas)}${x.estoque_inicial ? sub(`${num(x.estoque_inicial)} inicial`) : ''}</td>
+        <td class="num">${num(x.usadas_iatf + x.usadas_fiv)}${x.usadas_fiv ? sub(`${num(x.usadas_fiv)} na FIV`) : ''}</td>
+        <td class="num"><strong>${num(x.saldo)}</strong></td><td class="num">${num(x.previsto)}</td>
+        <td class="num">${x.comprar ? num(x.comprar) : '–'}</td>
+        <td class="num">${x.preco_dose === null ? '–' : brl(x.preco_dose)}${sub(esc(x.fonte_preco || ''))}</td>
+        <td class="num">${brl(x.custo_usado)}${x.preco_dose !== null && x.custo_prenhez !== null ? sub(`${brl(x.custo_prenhez)} por prenhez`) : ''}</td>
+        <td class="num">${pct(x.taxa_iatf)}${x.ias_diagnosticadas ? sub(`${x.prenhes_iatf} de ${x.ias_diagnosticadas}`) : ''}</td>
+        <td>${x.alertas.map(a => `<span class="est-tag ${a === 'Saldo negativo' ? 'vazia' : 'aguardando'}">${esc(a)}</span>`).join(' ')}</td>
+        <td class="acoes"><button type="button" class="est-link" data-i="${i}">${x.sem_cadastro ? 'Cadastrar' : 'Editar'}</button></td>
+    </tr>`).join('') + `<tr class="total"><td>Total (todos os touros)</td><td class="num">${num(t.plano_principal)}</td>
+        <td class="num">${num(t.estoque_inicial + t.compradas)}</td><td class="num">${num(usadas)}</td>
+        <td class="num">${num(t.saldo)}</td><td class="num">${num(t.previsto)}</td>
+        <td class="num">${num(t.comprar)}</td><td></td><td class="num">${brl(t.custo_usado)}</td><td class="num">${pct(t.taxa_iatf)}</td>
+        <td></td><td></td></tr>`
+        : '<tr><td colspan="12" style="text-align:center;color:var(--gray40);padding:28px">Nenhum touro neste filtro.</td></tr>';
+
+    document.getElementById('nota').innerHTML =
+        `Entradas = estoque inicial + doses compradas. Compradas = notas da categoria <strong>Sêmen</strong> lançadas em <a href="/estacao/custos">Custos</a> (a descrição da nota é o nome do touro). `
+        + `Usadas = ${num(D.doses_ia, 2)} dose(s) por IA e ${num(D.doses_fiv, 2)} por touro em cada aspiração feita. `
+        + `Ainda previsto = R1 que falta inseminar e aspirações planejadas. Comprar = previsto − saldo.`;
+}
+
+async function carregar() { D = await EST.get('/semen'); desenhar(); }
+
+function abrirTouro(i) {
+    editando = i === undefined ? null : D.touros[i];
+    const f = document.getElementById('fTouro');
+    EST.preencher(f, editando ? { ...editando, preco_dose: EST.campo(editando.preco_dose),
+                                  estoque_inicial: EST.campo(editando.estoque_inicial) } : {});
+    document.getElementById('mTouroT').textContent = editando ? editando.touro : 'Novo touro';
+    document.getElementById('btnExcluirTouro').hidden = !(editando && editando.id);
+    EST.abrir('mTouro');
+}
+async function salvarTouro(ev) {
+    ev.preventDefault();
+    const d = EST.ler(ev.target);
+    d.preco_dose = EST.dec(d.preco_dose);
+    d.estoque_inicial = EST.dec(d.estoque_inicial);
+    const id = editando && editando.id;
+    const ok = await EST.tentar(() => id ? EST.put(`/semen/${id}`, d) : EST.post('/semen', d), 'Touro salvo.');
+    if (!ok) return;
+    EST.fechar('mTouro');
+    await carregar();
+}
+async function excluirTouro() {
+    if (!editando || !editando.id) return;
+    if (!confirm(`Excluir o cadastro de ${editando.touro}? As IAs já lançadas com ele continuam, mas ficam sem preço.`)) return;
+    if (!await EST.tentar(() => EST.del(`/semen/${editando.id}`), 'Touro excluído.')) return;
+    EST.fechar('mTouro');
+    await carregar();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('chips').addEventListener('click', e => {
+        const b = e.target.closest('[data-chip]');
+        if (b) { chip = b.dataset.chip; desenhar(); }
+    });
+    document.getElementById('tTouros').addEventListener('click', e => {
+        const b = e.target.closest('[data-i]');
+        if (b) abrirTouro(Number(b.dataset.i));
+    });
+    carregar().catch(e => EST.aviso(e.message, true));
+});
+</script>
+{% endblock %}

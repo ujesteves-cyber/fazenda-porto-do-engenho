@@ -1,0 +1,196 @@
+{% extends "estacao_base.html" %}
+
+{% block estacao %}
+<div class="grid-2">
+    <div class="panel" id="painelEstacao" hidden>
+        <div class="panel-header"><h2>Estação em uso</h2></div>
+        <div class="panel-body">
+            <form id="fEstacao" class="est-form tres" onsubmit="salvarEstacao(event)">
+                <div class="est-campo"><label>Estação</label><input name="nome" disabled></div>
+                <div class="est-campo"><label>Início</label><input type="date" name="dt_inicio"></div>
+                <div class="est-campo"><label>Fim</label><input type="date" name="dt_fim"></div>
+                <div class="cheio"><button type="submit" class="btn btn-black btn-sm">Salvar período</button></div>
+            </form>
+            <div id="outras" style="margin-top:18px"></div>
+        </div>
+    </div>
+
+    <div class="panel" id="painelImportar" hidden>
+        <div class="panel-header"><h2>Importar a planilha da estação</h2></div>
+        <div class="panel-body">
+            <p style="font-size:13px;color:var(--gray60);margin-bottom:12px">Carga inicial a partir da planilha de controle (.xlsx):
+                matrizes, IAs e DGs, sêmen, protocolo, notas, receptoras, aspirações e TEs. Depois disso os lançamentos são feitos aqui no app.</p>
+            <form id="fImportar" class="est-form" onsubmit="analisar(event)">
+                <div class="est-campo cheio"><label>Planilha (.xlsx)</label><input type="file" name="arquivo" accept=".xlsx" required></div>
+                <div class="est-campo cheio"><label>Nome da estação</label><input name="nome" placeholder="Vazio = o nome que está na planilha" autocomplete="off"></div>
+                <div class="cheio"><button type="submit" class="btn btn-black btn-sm" id="btnAnalisar">Conferir a planilha</button></div>
+            </form>
+            <div id="previa" style="margin-top:16px"></div>
+        </div>
+    </div>
+</div>
+
+<div class="panel" id="painelNova" hidden>
+    <div class="panel-header"><h2>Nova estação em branco</h2></div>
+    <div class="panel-body">
+        <form id="fNova" class="est-form quatro" onsubmit="criarEstacao(event)">
+            <div class="est-campo"><label>Nome</label><input name="nome" placeholder="2027-2028" required autocomplete="off"></div>
+            <div class="est-campo"><label>Início</label><input type="date" name="dt_inicio"></div>
+            <div class="est-campo"><label>Fim</label><input type="date" name="dt_fim"></div>
+            <div class="est-campo" style="align-self:end"><button type="submit" class="btn btn-outline">Criar e usar esta estação</button></div>
+        </form>
+        <p class="est-nota">A estação nova passa a ser a que o módulo mostra. As anteriores ficam guardadas e podem ser reabertas.</p>
+    </div>
+</div>
+
+<div class="panel" id="painelParametros" hidden>
+    <div class="panel-header"><h2>Parâmetros da estação</h2></div>
+    <div class="panel-body">
+        <form id="fParametros" onsubmit="salvarParametros(event)">
+            <div class="est-form tres" id="parametros"></div>
+            <div style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+                <button type="submit" class="btn btn-red">Salvar parâmetros</button>
+                <span class="est-nota" style="margin:0">Campo vazio volta para o valor padrão. Metas e margens em %.</span>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="est-vazio" id="semPermissao" hidden>
+    <h2>Nenhuma estação cadastrada</h2>
+    <p>Peça ao usuário master para importar a planilha ou criar a estação.</p>
+</div>
+{% endblock %}
+
+{% block estacao_scripts %}
+<script>
+const { esc, data, num, brl } = EST;
+let D = null;
+
+function valorCampo(p, v) {
+    if (v === null || v === undefined) return '';
+    if (p.tipo === 'pct') return EST.campo(Math.round(v * 10000) / 100);
+    if (p.tipo === 'txt') return v;
+    return EST.campo(v);
+}
+
+function desenhar() {
+    const est = D.estacao;
+    document.getElementById('painelEstacao').hidden = !est;
+    document.getElementById('painelParametros').hidden = !est;
+    document.getElementById('painelImportar').hidden = !D.master;
+    document.getElementById('painelNova').hidden = !D.master;
+    document.getElementById('semPermissao').hidden = !!est || D.master;
+
+    if (est) {
+        EST.preencher(document.getElementById('fEstacao'), est);
+        const outras = D.estacoes.filter(e => e.id !== est.id);
+        document.getElementById('outras').innerHTML = outras.length ? `
+            <span class="est-rotulo">Outras estações guardadas</span>
+            <table class="data-table est-tabela"><tbody>${outras.map(e => `<tr>
+                <td><strong>${esc(e.nome)}</strong></td><td>${data(e.dt_inicio)} a ${data(e.dt_fim)}</td>
+                <td class="num">${num(e.n_matrizes)} matrizes</td>
+                <td class="acoes">${D.master ? `<button type="button" class="est-link" data-ativar="${e.id}">Usar esta</button>` : ''}</td>
+            </tr>`).join('')}</tbody></table>` : '';
+
+        let grupo = null;
+        document.getElementById('parametros').innerHTML = D.parametros.map(p => {
+            const cab = p.grupo !== grupo ? `<div class="est-grupo">${esc(p.grupo)}</div>` : '';
+            grupo = p.grupo;
+            const v = valorCampo(p, p.padrao);
+            const padrao = v === '' ? '–' : (p.tipo === 'pct' ? v + '%' : (p.tipo === 'brl' ? 'R$ ' + v : v));
+            return `${cab}<div class="est-campo${p.tipo === 'txt' ? ' cheio' : ''}"><label for="p_${p.chave}">${esc(p.rotulo)}${p.tipo === 'pct' ? ' (%)' : ''}</label>
+                <input id="p_${p.chave}" data-chave="${p.chave}" data-tipo="${p.tipo}" value="${esc(valorCampo(p, p.valor))}"
+                    ${p.tipo === 'txt' ? '' : 'inputmode="decimal"'} autocomplete="off">
+                <div class="dica">Padrão: ${esc(padrao)}</div></div>`;
+        }).join('');
+    }
+}
+
+async function carregar() { D = await EST.get('/config'); desenhar(); }
+
+async function salvarEstacao(ev) {
+    ev.preventDefault();
+    const d = EST.ler(ev.target);
+    if (await EST.tentar(() => EST.put('/estacao', { dt_inicio: d.dt_inicio, dt_fim: d.dt_fim }), 'Período salvo.')) await carregar();
+}
+
+async function salvarParametros(ev) {
+    ev.preventDefault();
+    const d = {};
+    for (const el of document.querySelectorAll('#parametros [data-chave]')) {
+        let v = el.value.trim();
+        if (el.dataset.tipo !== 'txt' && v !== '') {
+            v = EST.dec(v.replace('%', '').replace(/R\$\s*/, ''));
+            if (el.dataset.tipo === 'pct') {
+                const n = Number(v);
+                if (!Number.isFinite(n) || n < 0 || n > 100) {
+                    el.focus();
+                    return EST.aviso(`${el.previousElementSibling.textContent}: use um percentual entre 0 e 100.`, true);
+                }
+                v = String(n / 100);
+            }
+        }
+        d[el.dataset.chave] = v;
+    }
+    if (await EST.tentar(() => EST.put('/parametros', d), 'Parâmetros salvos.')) await carregar();
+}
+
+async function criarEstacao(ev) {
+    ev.preventDefault();
+    const d = EST.ler(ev.target);
+    if (!confirm(`Criar a estação ${d.nome} em branco e passar a usá-la? A estação atual fica guardada.`)) return;
+    if (await EST.tentar(() => EST.post('/estacoes', d), 'Estação criada.')) location.reload();
+}
+
+/* ── importação: primeiro confere, depois grava ── */
+const ROTULOS = [
+    ['matrizes', 'Matrizes'], ['doadoras', 'Doadoras'], ['lotes', 'Lotes de IATF'], ['ias', 'IAs lançadas'], ['dgs', 'DGs lançados'],
+    ['touros', 'Touros (sêmen)'], ['produtos_protocolo', 'Produtos do protocolo'], ['notas', 'Notas e lançamentos'],
+    ['receptoras', 'Receptoras'], ['aspiracoes', 'Aspirações'], ['tes', 'Transferências'],
+];
+function formulario(confirmar) {
+    const fd = new FormData(document.getElementById('fImportar'));
+    if (confirmar) fd.append('confirmar', '1');
+    return fd;
+}
+async function analisar(ev) {
+    ev.preventDefault();
+    const botao = document.getElementById('btnAnalisar');
+    botao.disabled = true; botao.textContent = 'Lendo a planilha…';
+    const r = await EST.tentar(() => EST.post('/importar', formulario(false)));
+    botao.disabled = false; botao.textContent = 'Conferir a planilha';
+    if (!r) return;
+    const c = r.contagens;
+    document.getElementById('previa').innerHTML = `
+        <span class="est-rotulo">O que foi encontrado · estação ${esc(r.nome) || '(sem nome)'}</span>
+        <dl class="est-dl" style="max-width:340px;margin-bottom:12px">
+            ${ROTULOS.map(([k, t]) => `<dt>${t}</dt><dd>${num(c[k])}</dd>`).join('')}
+            <dt>Total das notas</dt><dd>${brl(c.total_notas)}</dd></dl>
+        ${r.avisos.length ? `<div class="est-aviso"><strong>${r.avisos.length} ponto(s) para conferir na planilha</strong>
+            <ul>${r.avisos.map(a => `<li><strong>${esc(a.aba)} · ${esc(a.ref)}</strong>: ${esc(a.msg)}</li>`).join('')}</ul></div>` : ''}
+        ${r.existente ? `<div class="est-aviso"><strong>A estação ${esc(r.nome)} já existe no app com ${r.existente.matrizes} matriz(es).</strong>
+            Importar de novo <strong>substitui tudo o que foi lançado nela</strong> pelos dados da planilha.</div>` : ''}
+        <button type="button" class="btn btn-red" id="btnGravar">${r.existente ? 'Substituir pelos dados da planilha' : 'Importar para o app'}</button>`;
+    document.getElementById('btnGravar').onclick = () => gravar(r);
+}
+async function gravar(previa) {
+    if (previa.existente && !confirm(`Substituir todos os lançamentos da estação ${previa.nome} pelos dados da planilha?`)) return;
+    const botao = document.getElementById('btnGravar');
+    botao.disabled = true; botao.textContent = 'Importando…';
+    const r = await EST.tentar(() => EST.post('/importar', formulario(true)));
+    if (!r) { botao.disabled = false; botao.textContent = 'Tentar de novo'; return; }
+    EST.aviso(`Estação ${r.nome} importada: ${r.contagens.matrizes} matrizes e ${r.contagens.ias} IAs.`);
+    setTimeout(() => { location.href = '/estacao/'; }, 1200);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('outras').addEventListener('click', async e => {
+        const b = e.target.closest('[data-ativar]');
+        if (!b || !confirm('Passar a usar esta estação no módulo?')) return;
+        if (await EST.tentar(() => EST.post(`/estacoes/${b.dataset.ativar}/ativar`), 'Estação trocada.')) location.reload();
+    });
+    carregar().catch(e => EST.aviso(e.message, true));
+});
+</script>
+{% endblock %}

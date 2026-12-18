@@ -244,7 +244,9 @@ def _ler_lotes(lt, matrizes):
     if ws is not None:
         for _n, l in _linhas(ws, 0, "Lote IATF"):
             nome = _maiusc(_col(l, 0))
-            if not nome or nome in vistos or nome.startswith("TOTAL"):
+            if nome and nome.startswith("TOTAL"):
+                break  # abaixo do total só há linhas de conferência
+            if not nome or nome in vistos:
                 continue
             vistos.add(nome)
             lotes.append({"nome": nome,

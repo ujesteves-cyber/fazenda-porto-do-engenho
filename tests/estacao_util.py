@@ -103,6 +103,10 @@ def planilha_minima(caminho):
     ws.append(["Lote"])
     ws.append(["Lote IATF", "Matrizes aptas", "D0"])
     ws.append(["PARIDAD", 4, datetime(2026, 10, 20)])
+    ws.append([None])
+    ws.append(["Total", 4])
+    ws.append([None])
+    ws.append(["Conferência: aptas na aba IATF", 4])  # rodapé: não é lote
 
     ws = wb.create_sheet("Sêmen")
     ws.append(["Sêmen: estoque"])

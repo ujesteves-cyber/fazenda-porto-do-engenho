@@ -1,0 +1,334 @@
+{% extends "estacao_base.html" %}
+
+{% block estacao %}
+<div class="kpi-grid est-kpis" id="kpis"></div>
+
+<div class="est-subtabs" role="tablist">
+    <button type="button" role="tab" data-aba="tes" class="ativa">Transferências<span class="n" id="nTes"></span></button>
+    <button type="button" role="tab" data-aba="aspiracoes">Aspirações (OPU/FIV)<span class="n" id="nAsp"></span></button>
+    <button type="button" role="tab" data-aba="receptoras">Receptoras<span class="n" id="nRec"></span></button>
+</div>
+
+<div class="panel" data-painel="tes">
+    <div class="panel-header"><h2>Transferências de embriões</h2>
+        <button class="btn btn-red btn-sm" onclick="abrirTe()">+ Transferência</button></div>
+    <div class="panel-body est-rolagem">
+        <table class="data-table est-tabela">
+            <thead><tr><th>Data da TE</th><th>Receptora</th><th>Embrião</th><th>Doadora × touro</th><th>Origem</th>
+                <th>Grau</th><th>CL</th><th>Resultado</th><th>Sexagem</th><th>Parto previsto</th><th></th></tr></thead>
+            <tbody id="tTes"></tbody>
+        </table>
+        <p class="est-nota">Embrião congelado sai do <a href="/embrioes">Estoque de Embriões</a>: a TE dá baixa de 1 embrião no lote escolhido,
+            e excluir a TE devolve o embrião ao estoque. Custo por receptora transferida: <strong id="custoRec"></strong>.</p>
+    </div>
+</div>
+
+<div class="panel" data-painel="aspiracoes" hidden>
+    <div class="panel-header"><h2>Aspirações (OPU) e produção FIV</h2>
+        <button class="btn btn-red btn-sm" onclick="abrirAsp()">+ Aspiração</button></div>
+    <div class="panel-body est-rolagem">
+        <table class="data-table est-tabela">
+            <thead><tr><th>Sessão</th><th>Data</th><th>Doadora</th><th>Touros</th><th>Laboratório</th>
+                <th class="num">Oócitos viáveis / total</th><th class="num">Embriões</th><th class="num">Taxa</th>
+                <th class="num">TE a fresco</th><th class="num">Congelados</th><th class="num">Sobra</th>
+                <th class="num">Prenhezes</th><th class="num">Custo da sessão</th><th></th></tr></thead>
+            <tbody id="tAsp"></tbody>
+        </table>
+        <p class="est-nota">Sessão sem data fica como planejada: entra no orçamento e na previsão de sêmen, mas não no custo apropriado.
+            Taxa = embriões ÷ oócitos viáveis. Os embriões congelados entram no estoque pelo módulo Estoque de Embriões.</p>
+    </div>
+</div>
+
+<div class="panel" data-painel="receptoras" hidden>
+    <div class="panel-header"><h2>Receptoras</h2>
+        <button class="btn btn-red btn-sm" onclick="abrirRec()">+ Receptora</button></div>
+    <div class="panel-body est-rolagem">
+        <table class="data-table est-tabela">
+            <thead><tr><th>Brinco</th><th>Animal</th><th>Categoria</th><th>Lote</th><th>D0 do protocolo</th>
+                <th>TE prevista</th><th class="num">TEs</th><th>Status</th><th>Observações</th><th></th></tr></thead>
+            <tbody id="tRec"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- TE -->
+<div class="est-modal" id="mTe" role="dialog" aria-modal="true" aria-labelledby="mTeT">
+    <div class="caixa">
+        <h3 id="mTeT">Transferência</h3>
+        <p class="sub">Lance uma transferência por receptora.</p>
+        <form id="fTe" class="est-form" onsubmit="salvarTe(event)">
+            <div class="est-campo"><label>Data da TE</label><input type="date" name="data_te" required></div>
+            <div class="est-campo"><label>Receptora</label><select name="receptora_id" required></select></div>
+            <div class="est-campo cheio"><span class="est-rotulo">Embrião</span>
+                <div class="est-opcoes">
+                    <label><input type="radio" name="tipo" value="Fresco" checked> A fresco (da aspiração)</label>
+                    <label><input type="radio" name="tipo" value="Congelado"> Congelado (do estoque)</label>
+                </div></div>
+            <div class="est-campo cheio" data-tipo="Fresco"><label>Sessão de aspiração</label><select name="aspiracao_id"></select></div>
+            <div class="est-campo cheio" data-tipo="Fresco" id="campoTouroTe"><label>Touro do embrião</label><select name="touro"></select></div>
+            <div class="est-campo cheio" data-tipo="Congelado"><label>Lote do Estoque de Embriões</label><select name="embriao_lote_id"></select>
+                <div class="dica" id="dicaEstoque"></div></div>
+            <div class="est-campo"><label>Grau do embrião</label><input name="grau" autocomplete="off"></div>
+            <div class="est-campo"><label>Corpo lúteo (CL)</label><input name="cl" autocomplete="off"></div>
+            <div class="est-campo"><label>DG</label><select name="dg">
+                <option value="">Ainda sem DG</option><option value="P">P · Prenhe</option><option value="V">V · Vazia</option></select></div>
+            <div class="est-campo"><label>Sexagem</label><select name="sexagem">
+                <option value="">–</option><option value="M">Macho</option><option value="F">Fêmea</option></select></div>
+            <div class="est-campo cheio"><label class="est-check">
+                <input type="checkbox" name="perda"> Perda gestacional (depois de confirmada prenhe)</label></div>
+            <div class="est-campo cheio"><label>Observações</label><textarea name="obs" rows="2"></textarea></div>
+            <div class="rodape cheio">
+                <button type="button" class="btn btn-outline" onclick="EST.fechar('mTe')">Cancelar</button>
+                <button type="submit" class="btn btn-red">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Aspiração -->
+<div class="est-modal" id="mAsp" role="dialog" aria-modal="true" aria-labelledby="mAspT">
+    <div class="caixa">
+        <h3 id="mAspT">Aspiração</h3>
+        <p class="sub">Deixe a data em branco enquanto a sessão for só planejada.</p>
+        <form id="fAsp" class="est-form" onsubmit="salvarAsp(event)">
+            <div class="est-campo"><label>Sessão</label><input name="sessao" autocomplete="off"></div>
+            <div class="est-campo"><label>Data da aspiração</label><input type="date" name="data"></div>
+            <div class="est-campo"><label>Doadora (brinco)</label><input name="doadora" list="dlDoadoras" required autocomplete="off"></div>
+            <div class="est-campo"><label>Laboratório</label><input name="laboratorio" autocomplete="off"></div>
+            <div class="est-campo"><label>Touro 1</label><input name="touro1" list="dlTouros" autocomplete="off"></div>
+            <div class="est-campo"><label>Touro 2</label><input name="touro2" list="dlTouros" autocomplete="off"></div>
+            <div class="est-campo"><label>Touro 3</label><input name="touro3" list="dlTouros" autocomplete="off"></div>
+            <div class="est-campo"></div>
+            <div class="est-campo"><label>Oócitos totais</label><input name="oocitos_totais" inputmode="numeric"></div>
+            <div class="est-campo"><label>Oócitos viáveis</label><input name="oocitos_viaveis" inputmode="numeric"></div>
+            <div class="est-campo"><label>Embriões produzidos</label><input name="embrioes" inputmode="numeric"></div>
+            <div class="est-campo"><label>Embriões congelados</label><input name="congelados" inputmode="numeric"></div>
+            <div class="est-campo cheio"><label>Observações</label><textarea name="obs" rows="2"></textarea></div>
+            <div class="rodape cheio">
+                <button type="button" class="btn btn-outline" onclick="EST.fechar('mAsp')">Cancelar</button>
+                <button type="submit" class="btn btn-red">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Receptora -->
+<div class="est-modal" id="mRec" role="dialog" aria-modal="true" aria-labelledby="mRecT">
+    <div class="caixa">
+        <h3 id="mRecT">Receptora</h3>
+        <p class="sub">A TE prevista sai do D0 do protocolo e aparece na Agenda.</p>
+        <form id="fRec" class="est-form" onsubmit="salvarRec(event)">
+            <div class="est-campo"><label>Brinco</label><input name="brinco" required autocomplete="off"></div>
+            <div class="est-campo"><label>Animal</label><input name="animal" autocomplete="off"></div>
+            <div class="est-campo"><label>Categoria</label><input name="categoria" autocomplete="off"></div>
+            <div class="est-campo"><label>Lote</label><input name="lote" autocomplete="off"></div>
+            <div class="est-campo"><label>Nascimento</label><input type="date" name="data_nasc"></div>
+            <div class="est-campo"><label>Situação</label><select name="situacao"></select></div>
+            <div class="est-campo"><label>D0 do protocolo</label><input type="date" name="d0_protocolo"></div>
+            <div class="est-campo cheio"><label>Observações</label><textarea name="obs" rows="2"></textarea></div>
+            <div class="rodape cheio">
+                <button type="button" class="btn btn-outline" onclick="EST.fechar('mRec')">Cancelar</button>
+                <button type="submit" class="btn btn-red">Salvar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block estacao_scripts %}
+<script>
+const { esc, data, num, pct, brl } = EST;
+let D = null, editando = null;
+
+function kpi(rotulo, valor, sub, classe) {
+    return `<div class="kpi-card ${classe || 'neutro'}"><div class="kpi-label">${esc(rotulo)}</div>
+        <div class="kpi-value">${valor}</div>${sub ? `<div class="kpi-sub">${sub}</div>` : ''}</div>`;
+}
+function vazio(colunas, texto) {
+    return `<tr><td colspan="${colunas}" style="text-align:center;color:var(--gray40);padding:28px">${esc(texto)}</td></tr>`;
+}
+function acoes(tipo, id) {
+    return `<td class="acoes"><button type="button" class="est-link" data-editar="${tipo}" data-id="${id}">Editar</button>
+        <button type="button" class="est-link perigo" data-excluir="${tipo}" data-id="${id}">Excluir</button></td>`;
+}
+function touros(a) { return [a.touro1, a.touro2, a.touro3].filter(Boolean); }
+
+function desenhar() {
+    const tes = D.tes, asp = D.aspiracoes, rec = D.receptoras;
+    const p = tes.filter(t => t.dg === 'P').length, v = tes.filter(t => t.dg === 'V').length;
+    const feitas = asp.filter(a => a.feita);
+    const emb = feitas.reduce((s, a) => s + (a.embrioes || 0), 0);
+    const atrasados = tes.filter(t => t.status === 'DG atrasado').length;
+    const estoque = D.estoque.reduce((s, l) => s + l.qtd_atual, 0);
+    document.getElementById('kpis').innerHTML = [
+        kpi('Transferências', num(tes.length), `${tes.filter(t => t.tipo === 'Fresco').length} a fresco · ${tes.filter(t => t.tipo === 'Congelado').length} congelados`),
+        kpi('Prenhez TE', pct(p + v ? p / (p + v) : null), `${p} prenhes de ${p + v} diagnosticadas`, p ? 'green' : 'neutro'),
+        kpi('Aguardando DG', num(tes.filter(t => !t.dg).length), atrasados ? `${atrasados} atrasado(s)` : 'nenhum atrasado', atrasados ? 'alerta' : 'neutro'),
+        kpi('Aspirações feitas', num(feitas.length), feitas.length
+            ? `${num(emb)} embriões · ${num(emb / feitas.length, 1)} por aspiração` : `${asp.length} planejada(s)`),
+        kpi('Estoque congelado', num(estoque), `${D.estoque.length} lote(s) com saldo`),
+        kpi('Receptoras', num(rec.length), `${rec.filter(r => r.status === 'Disponível' || r.status === 'Em protocolo').length} livres para TE`),
+    ].join('');
+    document.getElementById('nTes').textContent = tes.length;
+    document.getElementById('nAsp').textContent = asp.length;
+    document.getElementById('nRec').textContent = rec.length;
+    document.getElementById('custoRec').textContent = brl(D.custo_receptora);
+
+    document.getElementById('tTes').innerHTML = tes.length ? tes.map(t => `<tr>
+        <td class="num" style="text-align:left">${data(t.data_te)}</td><td><strong>${esc(t.receptora) || '–'}</strong></td>
+        <td>${esc(t.tipo)}</td><td>${esc(t.doadora) || '–'} × ${esc(t.touro) || '–'}</td>
+        <td>${t.tipo === 'Fresco' ? esc(t.sessao || '–') : 'Estoque de embriões'}</td>
+        <td>${esc(t.grau) || '–'}</td><td>${esc(t.cl) || '–'}</td>
+        <td>${EST.tag(t.status)}${t.dg_previsto ? `<span class="sub">DG a partir de ${data(t.dg_previsto)}</span>` : ''}</td>
+        <td>${esc(t.sexagem) || '–'}</td><td class="num" style="text-align:left">${data(t.parto_previsto)}</td>
+        ${acoes('te', t.id)}</tr>`).join('')
+        : vazio(11, 'Nenhuma transferência lançada. Cadastre as receptoras e as aspirações e lance a primeira TE.');
+
+    document.getElementById('tAsp').innerHTML = asp.length ? asp.map(a => `<tr>
+        <td><strong>${esc(a.sessao)}</strong></td>
+        <td class="num" style="text-align:left">${a.feita ? data(a.data) : '<span class="est-tag aguardando">Planejada</span>'}</td>
+        <td>${esc(a.doadora)}${a.animal ? `<span class="sub">${esc(a.animal)}</span>` : ''}</td>
+        <td>${touros(a).map(esc).join(' + ') || '–'}</td><td>${esc(a.laboratorio) || '–'}</td>
+        <td class="num">${a.oocitos_viaveis ?? '–'} / ${a.oocitos_totais ?? '–'}</td><td class="num">${num(a.embrioes)}</td>
+        <td class="num">${pct(a.taxa_embrioes)}</td><td class="num">${num(a.transferidos_fresco)}</td>
+        <td class="num">${num(a.congelados)}</td><td class="num">${num(a.sobra)}</td><td class="num">${num(a.prenhezes)}</td>
+        <td class="num">${brl(a.custo_sessao)}</td>${acoes('asp', a.id)}</tr>`).join('')
+        : vazio(14, 'Nenhuma aspiração cadastrada.');
+
+    document.getElementById('tRec').innerHTML = rec.length ? rec.map(r => `<tr>
+        <td><strong>${esc(r.brinco)}</strong></td><td>${esc(r.animal) || '–'}</td><td>${esc(r.categoria) || '–'}</td>
+        <td>${esc(r.lote) || '–'}</td><td class="num" style="text-align:left">${data(r.d0_protocolo)}</td>
+        <td class="num" style="text-align:left">${data(r.te_prevista)}</td><td class="num">${num(r.n_tes)}</td>
+        <td>${EST.tag(r.status)}</td><td>${esc(r.obs) || ''}</td>${acoes('rec', r.id)}</tr>`).join('')
+        : vazio(10, 'Nenhuma receptora cadastrada.');
+}
+
+async function carregar() {
+    D = await EST.get('/te');
+    EST.datalist('dlTouros', D.opcoes.touros);
+    EST.datalist('dlDoadoras', D.opcoes.doadoras.map(d => d.brinco));
+    desenhar();
+}
+
+/* ── TE ── */
+function ajustarTe() {
+    const f = document.getElementById('fTe');
+    const d = EST.ler(f);
+    f.querySelectorAll('[data-tipo]').forEach(el => { el.hidden = el.dataset.tipo !== d.tipo; });
+    if (d.tipo === 'Fresco') {
+        const a = D.aspiracoes.find(x => String(x.id) === d.aspiracao_id);
+        const ts = a ? touros(a) : [];
+        const sel = f.querySelector('[name=touro]');
+        const atual = sel.value || (editando && editando.touro) || '';
+        sel.innerHTML = EST.opcoes(ts, ts.includes(atual) ? atual : '', ts.length > 1 ? 'Escolha o touro' : undefined);
+        document.getElementById('campoTouroTe').hidden = ts.length < 2;
+    } else {
+        const l = D.estoque.find(x => String(x.id) === d.embriao_lote_id);
+        document.getElementById('dicaEstoque').textContent = l
+            ? `OPU ${l.dt_opu || '–'} · vitrificação ${l.dt_vitrificacao || '–'} · sêmen ${l.tipo_semen || '–'}`
+            : (D.estoque.length ? '' : 'Não há lotes com saldo no Estoque de Embriões.');
+    }
+}
+function abrirTe(id) {
+    editando = id ? D.tes.find(t => t.id === id) : null;
+    const f = document.getElementById('fTe');
+    const livres = D.receptoras.filter(r => r.situacao === 'Apta' || (editando && r.id === editando.receptora_id));
+    f.querySelector('[name=receptora_id]').innerHTML = '<option value="">Escolha a receptora</option>' + livres.map(r =>
+        `<option value="${r.id}">${esc(r.brinco)}${r.animal ? ' · ' + esc(r.animal) : ''} (${esc(r.status)})</option>`).join('');
+    f.querySelector('[name=aspiracao_id]').innerHTML = '<option value="">Escolha a sessão</option>' + D.aspiracoes.map(a =>
+        `<option value="${a.id}">${esc(a.sessao)} · ${esc(a.doadora)} · ${a.feita ? data(a.data) : 'planejada'}`
+        + `${a.embrioes !== null && a.embrioes !== undefined ? ' · ' + a.embrioes + ' embriões' : ''}</option>`).join('');
+    const lotes = D.estoque.slice();
+    if (editando && editando.embriao_lote_id && !lotes.some(l => l.id === editando.embriao_lote_id)) {
+        lotes.push({ id: editando.embriao_lote_id, doadora: editando.doadora, touro: editando.touro, qtd_atual: 0 });
+    }
+    f.querySelector('[name=embriao_lote_id]').innerHTML = '<option value="">Escolha o lote</option>' + lotes.map(l =>
+        `<option value="${l.id}">${esc(l.doadora)} × ${esc(l.touro)} · ${l.qtd_atual} em estoque</option>`).join('');
+    f.querySelector('[name=touro]').innerHTML = '';
+    EST.preencher(f, editando || { tipo: 'Fresco', data_te: EST.hoje() });
+    document.getElementById('mTeT').textContent = editando ? `Transferência · receptora ${editando.receptora}` : 'Nova transferência';
+    ajustarTe();
+    if (editando && editando.touro) f.querySelector('[name=touro]').value = editando.touro;
+    EST.abrir('mTe');
+}
+async function salvarTe(ev) {
+    ev.preventDefault();
+    const d = EST.ler(ev.target);
+    const ok = await EST.tentar(
+        () => editando ? EST.put(`/tes/${editando.id}`, d) : EST.post('/tes', d),
+        editando ? 'Transferência atualizada.' : 'Transferência lançada.');
+    if (!ok) return;
+    EST.fechar('mTe');
+    await carregar();
+}
+
+/* ── aspiração ── */
+function abrirAsp(id) {
+    editando = id ? D.aspiracoes.find(a => a.id === id) : null;
+    const f = document.getElementById('fAsp');
+    EST.preencher(f, editando || { sessao: D.opcoes.proxima_sessao });
+    document.getElementById('mAspT').textContent = editando ? `Aspiração ${editando.sessao}` : 'Nova aspiração';
+    EST.abrir('mAsp');
+}
+async function salvarAsp(ev) {
+    ev.preventDefault();
+    const d = EST.ler(ev.target);
+    const ok = await EST.tentar(
+        () => editando ? EST.put(`/aspiracoes/${editando.id}`, d) : EST.post('/aspiracoes', d),
+        editando ? 'Aspiração atualizada.' : 'Aspiração cadastrada.');
+    if (!ok) return;
+    EST.fechar('mAsp');
+    await carregar();
+}
+
+/* ── receptora ── */
+function abrirRec(id) {
+    editando = id ? D.receptoras.find(r => r.id === id) : null;
+    const f = document.getElementById('fRec');
+    f.querySelector('[name=situacao]').innerHTML = EST.opcoes(D.opcoes.situacoes_receptora, editando ? editando.situacao : 'Apta');
+    EST.preencher(f, editando || { situacao: 'Apta' });
+    document.getElementById('mRecT').textContent = editando ? `Receptora ${editando.brinco}` : 'Nova receptora';
+    EST.abrir('mRec');
+}
+async function salvarRec(ev) {
+    ev.preventDefault();
+    const d = EST.ler(ev.target);
+    const ok = await EST.tentar(
+        () => editando ? EST.put(`/receptoras/${editando.id}`, d) : EST.post('/receptoras', d),
+        editando ? 'Receptora atualizada.' : 'Receptora cadastrada.');
+    if (!ok) return;
+    EST.fechar('mRec');
+    await carregar();
+}
+
+const EXCLUIR = {
+    te: ['/tes/', 'Excluir esta transferência? Se o embrião veio do estoque, ele volta para o lote.', 'Transferência excluída.'],
+    asp: ['/aspiracoes/', 'Excluir esta aspiração?', 'Aspiração excluída.'],
+    rec: ['/receptoras/', 'Excluir esta receptora?', 'Receptora excluída.'],
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelector('.est-subtabs').addEventListener('click', e => {
+        const b = e.target.closest('[data-aba]');
+        if (!b) return;
+        document.querySelectorAll('.est-subtabs button').forEach(x => x.classList.toggle('ativa', x === b));
+        document.querySelectorAll('[data-painel]').forEach(p => { p.hidden = p.dataset.painel !== b.dataset.aba; });
+    });
+    document.addEventListener('click', async e => {
+        const ed = e.target.closest('[data-editar]');
+        if (ed) {
+            const id = Number(ed.dataset.id);
+            return ({ te: abrirTe, asp: abrirAsp, rec: abrirRec })[ed.dataset.editar](id);
+        }
+        const ex = e.target.closest('[data-excluir]');
+        if (ex) {
+            const [rota, pergunta, sucesso] = EXCLUIR[ex.dataset.excluir];
+            if (!confirm(pergunta)) return;
+            if (await EST.tentar(() => EST.del(rota + ex.dataset.id), sucesso)) await carregar();
+        }
+    });
+    document.getElementById('fTe').addEventListener('change', ajustarTe);
+    carregar().catch(e => EST.aviso(e.message, true));
+});
+</script>
+{% endblock %}
