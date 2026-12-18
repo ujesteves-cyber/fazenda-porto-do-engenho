@@ -287,3 +287,171 @@ CREATE TABLE IF NOT EXISTS catalogo_config (
     valor_arroba REAL,
     updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+-- =========================================================
+-- Estação de Monta e TE (IATF, ressincronização, repasse, FIV-TE)
+-- Datas em ISO (AAAA-MM-DD). Nada calculado é armazenado.
+-- =========================================================
+
+CREATE TABLE IF NOT EXISTS estacoes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome        TEXT NOT NULL UNIQUE,
+    dt_inicio   TEXT,
+    dt_fim      TEXT,
+    ativa       INTEGER DEFAULT 1,
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS estacao_parametros (
+    estacao_id  INTEGER NOT NULL REFERENCES estacoes(id) ON DELETE CASCADE,
+    chave       TEXT NOT NULL,
+    valor       TEXT,
+    PRIMARY KEY (estacao_id, chave)
+);
+
+CREATE TABLE IF NOT EXISTS estacao_lotes (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    estacao_id  INTEGER NOT NULL REFERENCES estacoes(id) ON DELETE CASCADE,
+    nome        TEXT NOT NULL,
+    ordem       INTEGER DEFAULT 0,
+    d0_r1       TEXT,
+    UNIQUE(estacao_id, nome)
+);
+
+CREATE TABLE IF NOT EXISTS estacao_matrizes (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    estacao_id         INTEGER NOT NULL REFERENCES estacoes(id) ON DELETE CASCADE,
+    brinco             TEXT NOT NULL,
+    animal             TEXT,
+    data_nasc          TEXT,
+    categoria          TEXT,
+    lote               TEXT,
+    doadora            INTEGER DEFAULT 0,
+    semen_principal    TEXT,
+    semen_reserva      TEXT,
+    semen_doadora2     TEXT,
+    touro_previsto     TEXT,
+    situacao           TEXT NOT NULL DEFAULT 'Apta',
+    data_parto         TEXT,
+    ecc_d0             REAL,
+    touro_repasse      TEXT,
+    dg_final           TEXT,
+    concepcao_repasse  TEXT,
+    perda_gestacional  INTEGER DEFAULT 0,
+    obs                TEXT,
+    UNIQUE(estacao_id, brinco)
+);
+CREATE INDEX IF NOT EXISTS idx_est_mat_estacao ON estacao_matrizes(estacao_id);
+
+CREATE TABLE IF NOT EXISTS estacao_ias (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    matriz_id    INTEGER NOT NULL REFERENCES estacao_matrizes(id) ON DELETE CASCADE,
+    rodada       INTEGER NOT NULL CHECK (rodada IN (1, 2, 3)),
+    data_ia      TEXT NOT NULL,
+    touro        TEXT,
+    inseminador  TEXT,
+    dg           TEXT CHECK (dg IN ('P', 'V')),
+    data_dg      TEXT,
+    UNIQUE(matriz_id, rodada)
+);
+CREATE INDEX IF NOT EXISTS idx_est_ia_matriz ON estacao_ias(matriz_id);
+
+CREATE TABLE IF NOT EXISTS estacao_semen (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    estacao_id       INTEGER NOT NULL REFERENCES estacoes(id) ON DELETE CASCADE,
+    touro            TEXT NOT NULL,
+    origem           TEXT,
+    estoque_inicial  REAL DEFAULT 0,
+    preco_dose       REAL,
+    fonte_preco      TEXT,
+    ordem            INTEGER DEFAULT 0,
+    UNIQUE(estacao_id, touro)
+);
+
+CREATE TABLE IF NOT EXISTS estacao_protocolo (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    estacao_id      INTEGER NOT NULL REFERENCES estacoes(id) ON DELETE CASCADE,
+    produto         TEXT NOT NULL,
+    papel           TEXT,
+    conteudo        REAL,
+    medida          TEXT,
+    preco_emb       REAL,
+    dose_vaca       REAL DEFAULT 0,
+    dose_novilha    REAL DEFAULT 0,
+    dose_receptora  REAL DEFAULT 0,
+    usos            REAL DEFAULT 1,
+    ordem           INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS estacao_lancamentos (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    estacao_id  INTEGER NOT NULL REFERENCES estacoes(id) ON DELETE CASCADE,
+    data        TEXT,
+    categoria   TEXT NOT NULL,
+    etapa       TEXT,
+    descricao   TEXT,
+    fornecedor  TEXT,
+    nota        TEXT,
+    quantidade  REAL,
+    valor_unit  REAL,
+    total       REAL NOT NULL DEFAULT 0,
+    pagamento   TEXT,
+    created_by  INTEGER REFERENCES usuarios(id),
+    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_est_lanc_estacao ON estacao_lancamentos(estacao_id);
+
+CREATE TABLE IF NOT EXISTS estacao_receptoras (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    estacao_id    INTEGER NOT NULL REFERENCES estacoes(id) ON DELETE CASCADE,
+    brinco        TEXT NOT NULL,
+    animal        TEXT,
+    categoria     TEXT,
+    lote          TEXT,
+    data_nasc     TEXT,
+    situacao      TEXT NOT NULL DEFAULT 'Apta',
+    d0_protocolo  TEXT,
+    obs           TEXT,
+    UNIQUE(estacao_id, brinco)
+);
+
+CREATE TABLE IF NOT EXISTS estacao_aspiracoes (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    estacao_id       INTEGER NOT NULL REFERENCES estacoes(id) ON DELETE CASCADE,
+    sessao           TEXT NOT NULL,
+    data             TEXT,
+    doadora          TEXT NOT NULL,
+    animal           TEXT,
+    touro1           TEXT,
+    touro2           TEXT,
+    touro3           TEXT,
+    laboratorio      TEXT,
+    oocitos_totais   INTEGER,
+    oocitos_viaveis  INTEGER,
+    embrioes         INTEGER,
+    congelados       INTEGER,
+    obs              TEXT,
+    UNIQUE(estacao_id, sessao)
+);
+
+CREATE TABLE IF NOT EXISTS estacao_tes (
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    estacao_id            INTEGER NOT NULL REFERENCES estacoes(id) ON DELETE CASCADE,
+    data_te               TEXT NOT NULL,
+    receptora_id          INTEGER NOT NULL REFERENCES estacao_receptoras(id),
+    tipo                  TEXT NOT NULL CHECK (tipo IN ('Fresco', 'Congelado')),
+    aspiracao_id          INTEGER REFERENCES estacao_aspiracoes(id),
+    embriao_lote_id       INTEGER REFERENCES embriao_lote(id),
+    embriao_movimento_id  INTEGER,
+    doadora               TEXT,
+    touro                 TEXT,
+    grau                  TEXT,
+    cl                    TEXT,
+    dg                    TEXT CHECK (dg IN ('P', 'V')),
+    sexagem               TEXT,
+    perda                 INTEGER DEFAULT 0,
+    obs                   TEXT,
+    created_by            INTEGER REFERENCES usuarios(id),
+    created_at            DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_est_te_estacao ON estacao_tes(estacao_id);
