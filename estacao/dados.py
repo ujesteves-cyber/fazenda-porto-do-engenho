@@ -3,7 +3,7 @@
 `carregar` lê a estação inteira para dicts (entrada do `calculo`); as
 demais funções gravam. Quem chama faz o commit, exceto onde indicado.
 """
-from datetime import date
+import math
 
 from estacao import calculo
 
@@ -99,6 +99,9 @@ def carregar(db, estacao_id):
 
 # ── validação de campos ─────────────────────────────────────────────
 
+NUMERO_MAXIMO = 1e9   # nada na estação chega perto disso; acima é erro de digitação
+
+
 def txt(v):
     v = ("" if v is None else str(v)).strip()
     return v or None
@@ -112,7 +115,10 @@ def data_iso(v, campo="data", obrigatoria=False):
         return None
     d = calculo.para_data(v)
     if not d or len(v) < 10:
-        raise ErroDados(f"{campo.capitalize()} inválida: {v}. Use o formato AAAA-MM-DD.")
+        raise ErroDados(f"{campo[:1].upper() + campo[1:]} inválida: {v}. Use o formato AAAA-MM-DD.")
+    if not calculo.ano_plausivel(d):
+        raise ErroDados(f"{campo[:1].upper() + campo[1:]}: confira o ano ({d.year}). "
+                        f"Aceito de {calculo.ANO_MINIMO} a {calculo.ANO_MAXIMO}.")
     return d.isoformat()
 
 
@@ -123,6 +129,8 @@ def numero(v, campo, inteiro=False):
         n = float(str(v).replace(",", "."))
     except ValueError:
         raise ErroDados(f"{campo} deve ser um número.")
+    if not math.isfinite(n) or abs(n) > NUMERO_MAXIMO:
+        raise ErroDados(f"{campo}: número fora do limite.")
     if n < 0:
         raise ErroDados(f"{campo} não pode ser negativo.")
     return int(n) if inteiro else n
@@ -133,6 +141,11 @@ def dg_pv(v, campo="DG"):
     if v not in (None, "P", "V"):
         raise ErroDados(f"{campo} deve ser P (prenhe) ou V (vazia).")
     return v
+
+
+def sexagem_mf(v):
+    v = (txt(v) or "").upper()[:1]
+    return v if v in ("M", "F") else None
 
 
 def rodada_valida(v):
@@ -397,12 +410,20 @@ def salvar_te(db, estacao, d, te_id=None, usuario_id=None):
         try:
             lote_id = int(d.get("embriao_lote_id"))
         except (TypeError, ValueError):
+            lote_id = None
+        # TE congelado vindo da planilha não tem lote: pode ser editado sem dar baixa
+        legado = bool(anterior and anterior["tipo"] == "Congelado"
+                      and not anterior["embriao_lote_id"])
+        if lote_id is None and not legado:
             raise ErroDados("Embrião congelado: escolha o lote do Estoque de Embriões.")
-        mesmo = (anterior and anterior["embriao_lote_id"] == lote_id
+        mesmo = (anterior and lote_id is not None and anterior["embriao_lote_id"] == lote_id
                  and anterior["embriao_movimento_id"]
                  and db.execute("SELECT 1 FROM embriao_movimento WHERE id=?",
                                 (anterior["embriao_movimento_id"],)).fetchone())
-        if mesmo:
+        if lote_id is None:
+            lote = {"doadora": doadora or anterior["doadora"],
+                    "touro": touro or anterior["touro"]}
+        elif mesmo:
             mov_id = anterior["embriao_movimento_id"]
             lote = dict(db.execute("SELECT * FROM embriao_lote WHERE id=?", (lote_id,)).fetchone())
             db.execute("UPDATE embriao_movimento SET data=?, receptora=? WHERE id=?",
@@ -417,7 +438,7 @@ def salvar_te(db, estacao, d, te_id=None, usuario_id=None):
     valores = (
         data_te, rec["id"], tipo, aspiracao_id, lote_id, mov_id, doadora, touro,
         txt(d.get("grau")), txt(d.get("cl")), dg_pv(d.get("dg")),
-        (txt(d.get("sexagem")) or "").upper() or None,
+        sexagem_mf(d.get("sexagem")),
         1 if d.get("perda") else 0, txt(d.get("obs")),
     )
     if te_id is None:
@@ -455,4 +476,4 @@ def proxima_sessao(db, estacao_id):
 
 
 def hoje():
-    return date.today()
+    return calculo.hoje_local()

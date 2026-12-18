@@ -287,3 +287,7 @@
     .est-form.tres, .est-form.quatro { grid-template-columns: 1fr 1fr; }
     .est-kpis { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* gravação em andamento: evita lançar duas vezes no duplo clique */
+body.est-gravando .btn { opacity: .6; pointer-events: none; }
+body.est-gravando { cursor: progress; }

@@ -9,7 +9,12 @@ app baterem com os dela.
 """
 import math
 from collections import Counter, defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+FUSO = ZoneInfo("America/Sao_Paulo")
+ANO_MINIMO, ANO_MAXIMO = 1990, 2100   # fora disso é erro de digitação
+DIAS_MAXIMO = 1000                    # teto dos parâmetros em dias
 
 RODADAS = (1, 2, 3)
 
@@ -101,6 +106,16 @@ def iso(d):
     return d.isoformat() if d else None
 
 
+def hoje_local(agora=None):
+    """Data de hoje na fazenda (o servidor roda em UTC)."""
+    agora = agora or datetime.now(FUSO)
+    return agora.astimezone(FUSO).date()
+
+
+def ano_plausivel(d):
+    return ANO_MINIMO <= d.year <= ANO_MAXIMO
+
+
 def norm(nome):
     """Chave de comparação de nomes (touro, brinco, lote)."""
     return " ".join(str(nome or "").upper().split())
@@ -126,7 +141,10 @@ def params_completos(params):
         if tipo == "txt":
             out[chave] = padrao if bruto in (None, "") else str(bruto)
         else:
-            out[chave] = padrao if bruto in (None, "") else _num(bruto, padrao)
+            valor = padrao if bruto in (None, "") else _num(bruto, padrao)
+            if not math.isfinite(valor) or (tipo == "int" and not 0 <= valor <= DIAS_MAXIMO):
+                valor = padrao      # valor gravado fora do limite não pode derrubar as telas
+            out[chave] = valor
     return out
 
 
@@ -235,7 +253,8 @@ def avaliar_matriz(m, p, precos, prot, hoje):
 
     rodada_prenhez = touro_prenhez = None
     concepcao = None
-    if resultado.startswith("Prenhe "):
+    # só matriz apta tem resultado calculado; nas demais ele é a situação (texto livre)
+    if situacao == "Apta" and resultado.startswith("Prenhe "):
         rodada_prenhez = resultado.split(" ", 1)[1]
         if rodada_prenhez == "repasse":
             touro_prenhez = m.get("touro_repasse")
@@ -303,8 +322,8 @@ def avaliar_matriz(m, p, precos, prot, hoje):
         "custo": custo,
         "alerta": alerta,
         "apta": situacao == "Apta",
-        "prenhe_iatf": resultado in ("Prenhe R1", "Prenhe R2", "Prenhe R3"),
-        "prenhe_final": resultado.startswith("Prenhe "),
+        "prenhe_iatf": rodada_prenhez in ("R1", "R2", "R3"),
+        "prenhe_final": rodada_prenhez is not None,
     }
 
 
@@ -531,7 +550,7 @@ def tabela_semen(est, p, tes_av):
         estoque = _num(s.get("estoque_inicial"))
         saldo = estoque + compradas[k] - usadas_iatf - usadas_fiv
         previsto = (
-            math.ceil(c["r1_pendente"][k] * p["doses_ia"] * (1 + p["margem_doses"]))
+            math.ceil(round(c["r1_pendente"][k] * p["doses_ia"] * (1 + p["margem_doses"]), 6))
             + (c["fiv_planejada"][k] - c["fiv_feita"][k]) * p["doses_fiv"]
         )
         comprar = max(0, previsto - saldo)
@@ -1029,7 +1048,7 @@ def calendario_lotes(est, p, pares):
 
 def avaliar(est, hoje=None):
     """Avalia a estação inteira uma vez; base de todas as telas."""
-    hoje = hoje or date.today()
+    hoje = hoje or hoje_local()
     p = params_completos(est.get("params"))
     prot = custo_protocolo(est.get("protocolo"))
     precos = {norm(s.get("touro")): s.get("preco_dose") for s in est.get("semen") or []}

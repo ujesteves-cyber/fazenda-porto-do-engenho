@@ -274,3 +274,31 @@ def test_calendario_do_lote_planeja_as_tres_rodadas():
     assert r2["plano"]["d0"] == "2026-11-21"            # IATF da R1 + 22 dias
     assert (r1["inseminadas"], r1["prenhes"], r1["taxa"]) == (1, 1, 1.0)
     assert lote["acumulada_iatf"] == 1.0
+
+
+def test_situacao_em_texto_livre_que_comeca_com_prenhe_nao_quebra():
+    """A situação é texto livre na planilha: "Prenhe monta natural" não é rodada."""
+    matrizes = [matriz("A1", {1: ia("2026-10-30", dg="P")}),
+                matriz("A2", situacao="Prenhe monta natural"),
+                matriz("A3", situacao="Prenhe")]
+    est = estacao(matrizes)
+    por_brinco = {m["brinco"]: av for m, av in calculo.avaliar(est, HOJE)["pares"]}
+    assert por_brinco["A2"]["resultado"] == "Prenhe monta natural"
+    assert por_brinco["A2"]["parto_previsto"] is None
+    assert por_brinco["A2"]["prenhe_final"] == 0
+    k = calculo.resumo(est, HOJE)["kpis"]
+    assert (k["matrizes"], k["aptas"], k["prenhes"]) == (3, 1, 1)
+
+
+def test_doses_previstas_nao_arredondam_para_cima_por_erro_de_ponto_flutuante():
+    # 50 × 1 × 1,1 dá 55,00000000000001 em ponto flutuante; o previsto é 55, não 56
+    matrizes = [matriz(f"A{i}") for i in range(50)]
+    ctx = calculo.avaliar(estacao(matrizes, params={"margem_doses": 0.1}), HOJE)
+    assert ctx["semen"][0]["previsto"] == 55
+
+
+def test_hoje_usa_o_fuso_da_fazenda():
+    from datetime import datetime, timezone
+    # 01:30 UTC do dia 18 ainda é dia 17 em São Paulo
+    assert calculo.hoje_local(datetime(2026, 12, 18, 1, 30, tzinfo=timezone.utc)) == date(2026, 12, 17)
+    assert calculo.hoje_local(datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)) == date(2026, 12, 18)

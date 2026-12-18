@@ -101,7 +101,7 @@
             <div class="est-campo"><label id="rotuloQtd">Quantidade</label><input name="quantidade" inputmode="decimal"></div>
             <div class="est-campo"><label>Valor unitário (R$)</label><input name="valor_unit" inputmode="decimal"></div>
             <div class="est-campo"><label>Total (R$)</label><input name="total" inputmode="decimal">
-                <div class="dica">Vazio = quantidade × valor unitário</div></div>
+                <div class="dica">Calculado de quantidade × valor unitário; ajuste se a nota tiver desconto ou frete.</div></div>
             <div class="est-campo"><label>Pagamento</label><input name="pagamento" placeholder="À vista, 30 dias…" autocomplete="off"></div>
             <div class="rodape cheio">
                 <button type="button" class="btn btn-outline" onclick="EST.fechar('mNota')">Cancelar</button>
@@ -244,6 +244,15 @@ function ajustarNota() {
     document.getElementById('rotuloDescricao').textContent = semen ? 'Touro (como está na aba Sêmen)' : 'Descrição';
     document.getElementById('rotuloQtd').textContent = semen ? 'Doses' : 'Quantidade';
 }
+/* Mexeu na quantidade ou no valor unitário: o total acompanha (senão ficava o antigo) */
+function recalcularNota() {
+    const f = document.getElementById('fNota');
+    const qtd = parseFloat(EST.dec(f.querySelector('[name=quantidade]').value));
+    const unit = parseFloat(EST.dec(f.querySelector('[name=valor_unit]').value));
+    if (Number.isFinite(qtd) && Number.isFinite(unit)) {
+        f.querySelector('[name=total]').value = EST.campo(Math.round(qtd * unit * 100) / 100);
+    }
+}
 function abrirNota(id) {
     editando = id ? D.lancamentos.find(l => l.id === id) : null;
     const f = document.getElementById('fNota');
@@ -271,6 +280,8 @@ async function salvarNota(ev) {
 document.addEventListener('DOMContentLoaded', () => {
     ['fCat', 'fEtapa'].forEach(id => document.getElementById(id).addEventListener('change', desenharNotas));
     document.querySelector('#fNota [name=categoria]').addEventListener('change', ajustarNota);
+    ['quantidade', 'valor_unit'].forEach(n =>
+        document.querySelector(`#fNota [name=${n}]`).addEventListener('input', recalcularNota));
     document.addEventListener('click', async e => {
         const p = e.target.closest('[data-produto]');
         if (p) return abrirProduto(Number(p.dataset.produto));

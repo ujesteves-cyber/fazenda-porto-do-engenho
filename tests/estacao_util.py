@@ -50,8 +50,11 @@ def cliente(papel="master"):
         os.unlink(db_path)
 
 
-def planilha_minima(caminho):
-    """Gera um .xlsx no layout da planilha da estação, com poucos animais."""
+def planilha_minima(caminho, ajuste=None):
+    """Gera um .xlsx no layout da planilha da estação, com poucos animais.
+
+    `ajuste(wb)` permite a um teste mexer na planilha antes de salvar.
+    """
     wb = openpyxl.Workbook()
 
     ws = wb.active
@@ -162,5 +165,7 @@ def planilha_minima(caminho):
     ws.append([datetime(2026, 12, 18), "R001", "OPU-001", None, None, None, "Fresco", "1", "Bom", None])
     ws.append([datetime(2026, 12, 18), "X999", "OPU-001", None, None, None, "Fresco"])
 
+    if ajuste:
+        ajuste(wb)
     wb.save(caminho)
     return caminho

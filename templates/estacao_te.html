@@ -177,7 +177,7 @@ function desenhar() {
     document.getElementById('tTes').innerHTML = tes.length ? tes.map(t => `<tr>
         <td class="num" style="text-align:left">${data(t.data_te)}</td><td><strong>${esc(t.receptora) || '–'}</strong></td>
         <td>${esc(t.tipo)}</td><td>${esc(t.doadora) || '–'} × ${esc(t.touro) || '–'}</td>
-        <td>${t.tipo === 'Fresco' ? esc(t.sessao || '–') : 'Estoque de embriões'}</td>
+        <td>${t.tipo === 'Fresco' ? esc(t.sessao || '–') : semBaixa(t) ? 'Planilha (sem baixa no estoque)' : 'Estoque de embriões'}</td>
         <td>${esc(t.grau) || '–'}</td><td>${esc(t.cl) || '–'}</td>
         <td>${EST.tag(t.status)}${t.dg_previsto ? `<span class="sub">DG a partir de ${data(t.dg_previsto)}</span>` : ''}</td>
         <td>${esc(t.sexagem) || '–'}</td><td class="num" style="text-align:left">${data(t.parto_previsto)}</td>
@@ -226,9 +226,12 @@ function ajustarTe() {
         const l = D.estoque.find(x => String(x.id) === d.embriao_lote_id);
         document.getElementById('dicaEstoque').textContent = l
             ? `OPU ${l.dt_opu || '–'} · vitrificação ${l.dt_vitrificacao || '–'} · sêmen ${l.tipo_semen || '–'}`
+            : semBaixa(editando) ? 'Esta TE veio da planilha e não deu baixa no estoque. Escolha um lote para dar baixa, ou deixe como está.'
             : (D.estoque.length ? '' : 'Não há lotes com saldo no Estoque de Embriões.');
     }
 }
+/* TE de embrião congelado importada da planilha: sem lote e sem baixa no estoque */
+function semBaixa(t) { return !!(t && t.tipo === 'Congelado' && !t.embriao_lote_id); }
 function abrirTe(id) {
     editando = id ? D.tes.find(t => t.id === id) : null;
     const f = document.getElementById('fTe');
@@ -242,7 +245,8 @@ function abrirTe(id) {
     if (editando && editando.embriao_lote_id && !lotes.some(l => l.id === editando.embriao_lote_id)) {
         lotes.push({ id: editando.embriao_lote_id, doadora: editando.doadora, touro: editando.touro, qtd_atual: 0 });
     }
-    f.querySelector('[name=embriao_lote_id]').innerHTML = '<option value="">Escolha o lote</option>' + lotes.map(l =>
+    f.querySelector('[name=embriao_lote_id]').innerHTML = `<option value="">${semBaixa(editando)
+        ? `Sem baixa no estoque · ${esc(editando.doadora) || '–'} × ${esc(editando.touro) || '–'}` : 'Escolha o lote'}</option>` + lotes.map(l =>
         `<option value="${l.id}">${esc(l.doadora)} × ${esc(l.touro)} · ${l.qtd_atual} em estoque</option>`).join('');
     f.querySelector('[name=touro]').innerHTML = '';
     EST.preencher(f, editando || { tipo: 'Fresco', data_te: EST.hoje() });
