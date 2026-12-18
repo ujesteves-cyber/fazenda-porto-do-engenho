@@ -68,6 +68,8 @@
             <div class="est-campo cheio" data-tipo="Fresco" id="campoTouroTe"><label>Touro do embrião</label><select name="touro"></select></div>
             <div class="est-campo cheio" data-tipo="Congelado"><label>Lote do Estoque de Embriões</label><select name="embriao_lote_id"></select>
                 <div class="dica" id="dicaEstoque"></div></div>
+            <div class="est-campo cheio"><label>Veterinário</label><input name="veterinario" autocomplete="off">
+                <div class="dica">Já vem com o veterinário da fazenda; troque só se outro fez a transferência.</div></div>
             <div class="est-campo"><label>Grau do embrião</label><input name="grau" autocomplete="off"></div>
             <div class="est-campo"><label>Corpo lúteo (CL)</label><input name="cl" autocomplete="off"></div>
             <div class="est-campo"><label>DG</label><select name="dg">
@@ -175,7 +177,7 @@ function desenhar() {
     document.getElementById('custoRec').textContent = brl(D.custo_receptora);
 
     document.getElementById('tTes').innerHTML = tes.length ? tes.map(t => `<tr>
-        <td class="num" style="text-align:left">${data(t.data_te)}</td><td><strong>${esc(t.receptora) || '–'}</strong></td>
+        <td class="num" style="text-align:left" data-ord="${esc(t.data_te)}" data-filtro="${data(t.data_te)}">${data(t.data_te)}${t.veterinario ? `<span class="sub" style="font-family:inherit">${esc(t.veterinario)}</span>` : ''}</td><td><strong>${esc(t.receptora) || '–'}</strong></td>
         <td>${esc(t.tipo)}</td><td>${esc(t.doadora) || '–'} × ${esc(t.touro) || '–'}</td>
         <td>${t.tipo === 'Fresco' ? esc(t.sessao || '–') : semBaixa(t) ? 'Planilha (sem baixa no estoque)' : 'Estoque de embriões'}</td>
         <td>${esc(t.grau) || '–'}</td><td>${esc(t.cl) || '–'}</td>
@@ -249,7 +251,7 @@ function abrirTe(id) {
         ? `Sem baixa no estoque · ${esc(editando.doadora) || '–'} × ${esc(editando.touro) || '–'}` : 'Escolha o lote'}</option>` + lotes.map(l =>
         `<option value="${l.id}">${esc(l.doadora)} × ${esc(l.touro)} · ${l.qtd_atual} em estoque</option>`).join('');
     f.querySelector('[name=touro]').innerHTML = '';
-    EST.preencher(f, editando || { tipo: 'Fresco', data_te: EST.hoje() });
+    EST.preencher(f, editando || { tipo: 'Fresco', data_te: EST.hoje(), veterinario: D.opcoes.veterinario_padrao || '' });
     document.getElementById('mTeT').textContent = editando ? `Transferência · receptora ${editando.receptora}` : 'Nova transferência';
     ajustarTe();
     if (editando && editando.touro) f.querySelector('[name=touro]').value = editando.touro;
