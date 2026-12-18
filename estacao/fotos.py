@@ -36,6 +36,7 @@ TIPOS = {
 }
 TIPOS_IA = ("iatf", "cio", "protocolo")
 
+DIAS_MINIMOS_DG = 21    # antes disso o ultrassom não mostra a prenhez
 CAMPOS_LINHA = ("brinco", "touro", "touro_lido", "data", "dg", "doadora", "sexo", "obs")
 MAXIMO_LINHAS = 400
 
@@ -569,23 +570,34 @@ def _plano_ia(tipo, matriz, ias, data_ia, touro, d0, p, inseminador):
 
 
 def _plano_dg(ias, dg, data_dg):
+    """DG da folha → a IA que ele diagnostica: a mais recente com idade para isso."""
     if not ias:
         return _estado("erro", "Não tem IA lançada para receber o DG."), []
     if dg not in ("P", "V"):
         return _estado("erro", "Sem resultado na folha: marque P (prenha) ou V (vazia)."), []
-    ia = ias[max(ias)]
+    if not data_dg:
+        return _estado("erro", "Falta a data no cabeçalho."), []
+    limite = calculo.iso(calculo.para_data(data_dg) - timedelta(days=DIAS_MINIMOS_DG))
+    com_idade = [r for r in sorted(ias) if ias[r]["data_ia"] <= limite]
+    if not com_idade:
+        ultima = ias[max(ias)]
+        return _estado("erro", f"A IA da R{ultima['rodada']} é de {_br(ultima['data_ia'])}, a menos "
+                               f"de {DIAS_MINIMOS_DG} dias do DG. Confira a data do DG."), []
+    ia = ias[com_idade[-1]]
+    r = ia["rodada"]
     nome = "Prenha" if dg == "P" else "Vazia"
     avisos = []
-    if data_dg and data_dg <= ia["data_ia"]:
-        avisos.append(f"o DG ({_br(data_dg)}) não é posterior à IA ({_br(ia['data_ia'])})")
+    depois = [x for x in sorted(ias) if x > r]
+    if depois and dg == "P":
+        avisos.append(f"a vaca tem IA depois desta (R{depois[0]} em "
+                      f"{_br(ias[depois[0]]['data_ia'])}): confira")
     if ia["dg"] == dg:
-        return _estado("igual", f"R{ia['rodada']} já está como {nome}.", rodada=ia["rodada"]), []
+        return _estado("igual", f"R{r} já está como {nome}.", rodada=r), []
     ops = [("dg", ia["id"], dg, data_dg)]
     if ia["dg"]:
         antes = "Prenha" if ia["dg"] == "P" else "Vazia"
-        return _estado("difere", f"R{ia['rodada']}: o DG muda de {antes} para {nome}.",
-                       avisos, rodada=ia["rodada"]), ops
-    return _estado("nova", f"DG da R{ia['rodada']}: {nome}.", avisos, rodada=ia["rodada"]), ops
+        return _estado("difere", f"R{r}: o DG muda de {antes} para {nome}.", avisos, rodada=r), ops
+    return _estado("nova", f"DG da R{r} (IA de {_br(ia['data_ia'])}): {nome}.", avisos, rodada=r), ops
 
 
 def _plano_te(linha, receptora, tes, data_te, data_opu, doadora, touro, sugestoes, sessoes):

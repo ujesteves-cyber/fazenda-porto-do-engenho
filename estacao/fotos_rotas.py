@@ -278,12 +278,18 @@ def api_foto_conferir(db, est, fid):
 def api_foto_lancar(db, est, fid):
     _folha_aberta(db, est, fid)
     folha = fotos.limpar_folha(_corpo().get("folha"))
+    # marca a folha antes de gravar: se duas pessoas confirmarem juntas, só uma lança
+    # (um erro no lançamento desfaz a transação e a folha volta a ficar aberta)
+    marcou = db.execute("""
+        UPDATE estacao_fotos SET status='lancada', erro=NULL, confirmado_por=?,
+               confirmado_em=CURRENT_TIMESTAMP
+        WHERE id=? AND status != 'lancada'""", (session.get("user_id"), fid))
+    if not marcou.rowcount:
+        raise ErroDados("Esta folha já foi lançada.", 409)
     feito, conferida = fotos.lancar(db, est, folha, usuario_id=session.get("user_id"))
-    db.execute("""
-        UPDATE estacao_fotos SET status='lancada', rascunho=?, resumo=?, erro=NULL,
-               confirmado_por=?, confirmado_em=CURRENT_TIMESTAMP
-        WHERE id=?""", (json.dumps(conferida, ensure_ascii=False),
-                        json.dumps(feito, ensure_ascii=False), session.get("user_id"), fid))
+    db.execute("UPDATE estacao_fotos SET rascunho=?, resumo=? WHERE id=?",
+               (json.dumps(conferida, ensure_ascii=False),
+                json.dumps(feito, ensure_ascii=False), fid))
     return {"resumo": feito}
 
 
