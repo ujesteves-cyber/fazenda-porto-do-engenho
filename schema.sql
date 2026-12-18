@@ -352,6 +352,10 @@ CREATE TABLE IF NOT EXISTS estacao_ias (
     inseminador  TEXT,
     dg           TEXT CHECK (dg IN ('P', 'V')),
     data_dg      TEXT,
+    -- 'IATF' = inseminação do protocolo; 'Cio' = IA em cio de retorno observado (sem hormônio)
+    tipo         TEXT NOT NULL DEFAULT 'IATF' CHECK (tipo IN ('IATF', 'Cio')),
+    -- 1 = o V veio de a vaca ter voltado ao cio (não houve ultrassom)
+    dg_cio       INTEGER NOT NULL DEFAULT 0,
     UNIQUE(matriz_id, rodada)
 );
 CREATE INDEX IF NOT EXISTS idx_est_ia_matriz ON estacao_ias(matriz_id);
@@ -451,6 +455,7 @@ CREATE TABLE IF NOT EXISTS estacao_tes (
     sexagem               TEXT,
     perda                 INTEGER DEFAULT 0,
     obs                   TEXT,
+    veterinario           TEXT,
     created_by            INTEGER REFERENCES usuarios(id),
     created_at            DATETIME DEFAULT CURRENT_TIMESTAMP
 );

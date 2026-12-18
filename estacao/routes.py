@@ -146,6 +146,8 @@ def _opcoes(e, ctx):
     return {
         "touros": sorted(touros),
         "inseminadores": sorted(inseminadores),
+        "inseminador_padrao": ctx["p"]["inseminador_padrao"],
+        "cio_retorno": [int(ctx["p"]["dias_cio_ini"]), int(ctx["p"]["dias_cio_fim"])],
         "categorias": sorted(categorias),
         "lotes": lotes,
         "situacoes": calculo.SITUACOES_MATRIZ,
@@ -441,6 +443,7 @@ def api_te(db, est):
             "doadoras": doadoras,
             "situacoes_receptora": calculo.SITUACOES_RECEPTORA,
             "proxima_sessao": dados.proxima_sessao(db, est["id"]),
+            "veterinario_padrao": p["veterinario_te"],
         },
         "hoje": calculo.iso(ctx["hoje"]),
     }
@@ -483,11 +486,16 @@ def api_agenda(db, est):
 @estacao_bp.route("/api/lotes/<int:lid>", methods=["PUT"])
 @api()
 def api_lote_editar(db, est, lid):
-    d0 = dados.data_iso(_corpo().get("d0_r1"), "data do D0")
-    cur = db.execute("UPDATE estacao_lotes SET d0_r1=? WHERE id=? AND estacao_id=?",
-                     (d0, lid, est["id"]))
-    if cur.rowcount == 0:
-        raise ErroDados("Lote não encontrado.", 404)
+    """Troca o D0 da R1 e/ou o nome do lote (só o que vier no corpo)."""
+    d = _corpo()
+    if "nome" in d:
+        dados.renomear_lote(db, est["id"], lid, d.get("nome"))
+    if "d0_r1" in d:
+        d0 = dados.data_iso(d.get("d0_r1"), "data do D0")
+        cur = db.execute("UPDATE estacao_lotes SET d0_r1=? WHERE id=? AND estacao_id=?",
+                         (d0, lid, est["id"]))
+        if cur.rowcount == 0:
+            raise ErroDados("Lote não encontrado.", 404)
     return {"ok": True}
 
 
@@ -517,6 +525,10 @@ def api_parametros(db, est):
         rotulo, tipo = calculo.PARAMETROS[chave][1], calculo.PARAMETROS[chave][3]
         if tipo == "txt":
             gravar = dados.txt(valor)
+            if chave in ("inseminador_padrao", "veterinario_te"):
+                atual = dados.parametros(db, est["id"])[chave]
+                if (gravar or calculo.PARAMETROS[chave][0]) != atual:
+                    dados.carimbar_equipe(db, est["id"], chave, atual)
         else:
             n = dados.numero(valor, rotulo)
             if tipo == "pct" and n is not None and n > 1:

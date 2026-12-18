@@ -4,6 +4,7 @@
 demais funções gravam. Quem chama faz o commit, exceto onde indicado.
 """
 import math
+from collections import defaultdict
 
 from estacao import calculo
 
@@ -57,9 +58,62 @@ def ativar_estacao(db, estacao_id):
     db.execute("UPDATE estacoes SET ativa = (id = ?)", (estacao_id,))
 
 
+# Nomes de lote que vêm errados da planilha -> nome certo
+CORRECOES_LOTE = {"PARIDAD": "PARIDAS"}
+
+
+def migrar(db):
+    """Ajusta um banco criado por versão anterior do módulo. Pode rodar sempre."""
+    def colunas(tabela):
+        return [r[1] for r in db.execute(f"PRAGMA table_info({tabela})")]
+
+    if "tipo" not in colunas("estacao_ias"):
+        db.execute("ALTER TABLE estacao_ias ADD COLUMN tipo TEXT NOT NULL DEFAULT 'IATF' "
+                   "CHECK (tipo IN ('IATF', 'Cio'))")
+    if "dg_cio" not in colunas("estacao_ias"):
+        db.execute("ALTER TABLE estacao_ias ADD COLUMN dg_cio INTEGER NOT NULL DEFAULT 0")
+    if "veterinario" not in colunas("estacao_tes"):
+        db.execute("ALTER TABLE estacao_tes ADD COLUMN veterinario TEXT")
+    for errado, certo in CORRECOES_LOTE.items():
+        for (lote_id, estacao_id) in db.execute(
+                "SELECT id, estacao_id FROM estacao_lotes WHERE nome=?", (errado,)).fetchall():
+            try:
+                renomear_lote(db, estacao_id, lote_id, certo)
+            except ErroDados:      # o lote certo já existe: junta nele
+                db.execute("DELETE FROM estacao_lotes WHERE id=?", (lote_id,))
+        db.execute("UPDATE estacao_matrizes SET lote=? WHERE lote=?", (certo, errado))
+        db.execute("UPDATE estacao_receptoras SET lote=? WHERE lote=?", (certo, errado))
+    db.commit()
+
+
+def parametros(db, estacao_id):
+    """Parâmetros da estação já com os padrões."""
+    return calculo.params_completos({r[0]: r[1] for r in db.execute(
+        "SELECT chave, valor FROM estacao_parametros WHERE estacao_id=?", (estacao_id,))})
+
+
+def carimbar_equipe(db, estacao_id, chave, nome):
+    """Antes de trocar o inseminador/veterinário padrão: grava o nome antigo
+    em tudo o que foi lançado sem nome, para o histórico não mudar de dono."""
+    if not nome:
+        return
+    if chave == "inseminador_padrao":
+        db.execute("""
+            UPDATE estacao_ias SET inseminador=?
+            WHERE (inseminador IS NULL OR TRIM(inseminador) = '')
+              AND matriz_id IN (SELECT id FROM estacao_matrizes WHERE estacao_id=?)
+        """, (nome, estacao_id))
+    elif chave == "veterinario_te":
+        db.execute("""
+            UPDATE estacao_tes SET veterinario=?
+            WHERE (veterinario IS NULL OR TRIM(veterinario) = '') AND estacao_id=?
+        """, (nome, estacao_id))
+
+
 def carregar(db, estacao_id):
     """Lê a estação inteira para o formato que o `calculo` espera."""
     est = db.execute("SELECT * FROM estacoes WHERE id=?", (estacao_id,)).fetchone()
+    p = parametros(db, estacao_id)
     matrizes = _linhas(
         db, "SELECT * FROM estacao_matrizes WHERE estacao_id=? ORDER BY id", (estacao_id,))
     por_id = {m["id"]: m for m in matrizes}
@@ -70,7 +124,12 @@ def carregar(db, estacao_id):
         JOIN estacao_matrizes m ON m.id = i.matriz_id
         WHERE m.estacao_id=?
     """, (estacao_id,)):
+        ia["inseminador"] = txt(ia["inseminador"]) or txt(p["inseminador_padrao"])
         por_id[ia["matriz_id"]]["ias"][ia["rodada"]] = ia
+    tes = _linhas(
+        db, "SELECT * FROM estacao_tes WHERE estacao_id=? ORDER BY data_te, id", (estacao_id,))
+    for te in tes:
+        te["veterinario"] = txt(te["veterinario"]) or txt(p["veterinario_te"])
     estoque = db.execute(
         "SELECT COALESCE(SUM(qtd_atual), 0) FROM embriao_lote").fetchone()[0]
     return {
@@ -91,8 +150,7 @@ def carregar(db, estacao_id):
             db, "SELECT * FROM estacao_receptoras WHERE estacao_id=? ORDER BY id", (estacao_id,)),
         "aspiracoes": _linhas(
             db, "SELECT * FROM estacao_aspiracoes WHERE estacao_id=? ORDER BY sessao, id", (estacao_id,)),
-        "tes": _linhas(
-            db, "SELECT * FROM estacao_tes WHERE estacao_id=? ORDER BY data_te, id", (estacao_id,)),
+        "tes": tes,
         "estoque_embrioes": estoque,
     }
 
@@ -200,26 +258,38 @@ def _campos_matriz(d):
     }
 
 
-def gravar_ia(db, matriz_id, rodada, d):
+def tipo_ia_valido(v):
+    v = txt(v) or "IATF"
+    for tipo in calculo.TIPOS_IA:
+        if v.upper() == tipo.upper():
+            return tipo
+    raise ErroDados("Tipo da IA deve ser IATF ou Cio (cio de retorno).")
+
+
+def gravar_ia(db, matriz_id, rodada, d, inseminador_padrao=None):
     """Grava (ou apaga, se vier sem data) a IA de uma rodada."""
     data_ia = data_iso(d.get("data_ia"), "data da IA")
     dg = dg_pv(d.get("dg"))
     if not data_ia:
-        if dg or txt(d.get("touro")) or txt(d.get("inseminador")):
+        if dg or txt(d.get("touro")):
             raise ErroDados(f"R{rodada}: informe a data da IA.")
         db.execute("DELETE FROM estacao_ias WHERE matriz_id=? AND rodada=?", (matriz_id, rodada))
         return
+    # a marca "vazia porque voltou ao cio" só vale enquanto o DG não mudar
     db.execute("""
-        INSERT INTO estacao_ias (matriz_id, rodada, data_ia, touro, inseminador, dg, data_dg)
-        VALUES (?,?,?,?,?,?,?)
+        INSERT INTO estacao_ias (matriz_id, rodada, data_ia, touro, inseminador, dg, data_dg, tipo)
+        VALUES (?,?,?,?,?,?,?,?)
         ON CONFLICT(matriz_id, rodada) DO UPDATE SET
             data_ia=excluded.data_ia, touro=excluded.touro,
-            inseminador=excluded.inseminador, dg=excluded.dg, data_dg=excluded.data_dg
+            inseminador=excluded.inseminador,
+            dg_cio=CASE WHEN excluded.dg IS estacao_ias.dg THEN estacao_ias.dg_cio ELSE 0 END,
+            dg=excluded.dg, data_dg=excluded.data_dg, tipo=excluded.tipo
     """, (
         matriz_id, rodada, data_ia,
         (txt(d.get("touro")) or "").upper() or None,
-        txt(d.get("inseminador")), dg,
+        txt(d.get("inseminador")) or txt(inseminador_padrao), dg,
         data_iso(d.get("data_dg"), "data do DG") if dg else None,
+        tipo_ia_valido(d.get("tipo")),
     ))
 
 
@@ -249,8 +319,9 @@ def salvar_matriz(db, estacao_id, d, matriz_id=None):
             raise ErroDados("Matriz não encontrada.", 404)
     ias = d.get("ias")
     if isinstance(ias, dict):
+        padrao = parametros(db, estacao_id)["inseminador_padrao"]
         for chave, ia in ias.items():
-            gravar_ia(db, matriz_id, rodada_valida(chave), ia or {})
+            gravar_ia(db, matriz_id, rodada_valida(chave), ia or {}, padrao)
     if campos["lote"]:
         garantir_lote(db, estacao_id, campos["lote"])
     return matriz_id
@@ -265,6 +336,29 @@ def garantir_lote(db, estacao_id, nome):
             (estacao_id,)).fetchone()[0]
         db.execute("INSERT INTO estacao_lotes (estacao_id, nome, ordem) VALUES (?,?,?)",
                    (estacao_id, nome, ordem))
+
+
+def renomear_lote(db, estacao_id, lote_id, nome):
+    """Troca o nome do lote e leva junto as matrizes e receptoras que estão nele."""
+    nome = " ".join((txt(nome) or "").upper().split())
+    if not nome:
+        raise ErroDados("Informe o nome do lote.")
+    lote = db.execute("SELECT nome FROM estacao_lotes WHERE id=? AND estacao_id=?",
+                      (lote_id, estacao_id)).fetchone()
+    if not lote:
+        raise ErroDados("Lote não encontrado.", 404)
+    antigo = lote[0]
+    if nome == antigo:
+        return nome
+    if db.execute("SELECT 1 FROM estacao_lotes WHERE estacao_id=? AND nome=? AND id<>?",
+                  (estacao_id, nome, lote_id)).fetchone():
+        raise ErroDados(f"Já existe um lote chamado {nome} nesta estação.", 409)
+    db.execute("UPDATE estacao_lotes SET nome=? WHERE id=?", (nome, lote_id))
+    db.execute("UPDATE estacao_matrizes SET lote=? WHERE estacao_id=? AND lote=?",
+               (nome, estacao_id, antigo))
+    db.execute("UPDATE estacao_receptoras SET lote=? WHERE estacao_id=? AND lote=?",
+               (nome, estacao_id, antigo))
+    return nome
 
 
 def _matrizes_da_estacao(db, estacao_id, ids):
@@ -284,21 +378,55 @@ def _matrizes_da_estacao(db, estacao_id, ids):
 
 
 def lancar_ia_em_massa(db, estacao_id, d):
-    """IA da mesma rodada, data e inseminador para várias matrizes.
+    """IA da mesma data e inseminador para várias matrizes.
 
+    `tipo` "iatf" (padrão): grava na `rodada` informada.
+    `tipo` "cio": IA em cio de retorno observado. Vai para a próxima rodada livre
+    de cada matriz, e a rodada anterior, se ainda sem DG, fica Vazia na data do cio.
     Touro: 'principal', 'reserva', 'previsto' (plano da R1) ou um nome.
-    Devolve {'lancadas': n, 'sem_touro': [brincos]}.
+    Devolve {'lancadas': n, 'sem_touro': [brincos], 'fora': [{brinco, motivo}]}.
     """
-    rodada = rodada_valida(d.get("rodada"))
+    cio = (txt(d.get("tipo")) or "iatf").lower() == "cio"
+    rodada_fixa = None if cio else rodada_valida(d.get("rodada"))
     data_ia = data_iso(d.get("data_ia"), "data da IA", obrigatoria=True)
-    inseminador = txt(d.get("inseminador"))
+    informado = txt(d.get("inseminador"))
+    padrao = txt(parametros(db, estacao_id)["inseminador_padrao"])
     modo = txt(d.get("touro_modo")) or "previsto"
     touro_fixo = (txt(d.get("touro")) or "").upper() or None
     if modo == "fixo" and not touro_fixo:
         raise ErroDados("Informe o touro.")
     matrizes = _matrizes_da_estacao(db, estacao_id, d.get("ids"))
-    sem_touro = []
+    marcas = ",".join("?" for _ in matrizes)
+    feitas = defaultdict(dict)
+    for ia in _linhas(db, f"SELECT * FROM estacao_ias WHERE matriz_id IN ({marcas})",
+                      [m["id"] for m in matrizes]):
+        feitas[ia["matriz_id"]][ia["rodada"]] = ia
+
+    lancadas, sem_touro, fora = 0, [], []
     for m in matrizes:
+        ias = feitas[m["id"]]
+        rodada = rodada_fixa
+        if cio:
+            ultima = max(ias) if ias else 0
+            if ultima >= max(calculo.RODADAS):
+                fora.append({"brinco": m["brinco"],
+                             "motivo": "já tem as 3 rodadas lançadas; registre no repasse."})
+                continue
+            anterior = ias.get(ultima)
+            if anterior and anterior["dg"] == "P":
+                fora.append({"brinco": m["brinco"], "motivo":
+                             f"está diagnosticada prenhe na R{ultima}. Se perdeu a prenhez, "
+                             "corrija o DG antes."})
+                continue
+            if anterior and data_ia <= anterior["data_ia"]:
+                fora.append({"brinco": m["brinco"], "motivo":
+                             f"a data do cio não é posterior à IA anterior ({data_br(anterior['data_ia'])})."})
+                continue
+            if anterior and not anterior["dg"]:
+                db.execute("UPDATE estacao_ias SET dg='V', data_dg=?, dg_cio=1 WHERE id=?",
+                           (data_ia, anterior["id"]))
+            rodada = ultima + 1
+
         if modo == "fixo":
             touro = touro_fixo
         elif modo == "reserva":
@@ -309,14 +437,19 @@ def lancar_ia_em_massa(db, estacao_id, d):
             touro = m["touro_previsto"] or m["semen_principal"]
         if not touro:
             sem_touro.append(m["brinco"])
-        db.execute("""
-            INSERT INTO estacao_ias (matriz_id, rodada, data_ia, touro, inseminador)
-            VALUES (?,?,?,?,?)
-            ON CONFLICT(matriz_id, rodada) DO UPDATE SET
-                data_ia=excluded.data_ia, touro=excluded.touro,
-                inseminador=COALESCE(excluded.inseminador, estacao_ias.inseminador)
-        """, (m["id"], rodada, data_ia, touro, inseminador))
-    return {"lancadas": len(matrizes), "sem_touro": sem_touro}
+        existente = ias.get(rodada)
+        if existente:       # relançamento: troca data e touro, mantém o DG
+            db.execute(
+                "UPDATE estacao_ias SET data_ia=?, touro=?, inseminador=?, tipo=? WHERE id=?",
+                (data_ia, touro, informado or txt(existente["inseminador"]) or padrao,
+                 "Cio" if cio else "IATF", existente["id"]))
+        else:
+            db.execute("""
+                INSERT INTO estacao_ias (matriz_id, rodada, data_ia, touro, inseminador, tipo)
+                VALUES (?,?,?,?,?,?)
+            """, (m["id"], rodada, data_ia, touro, informado or padrao, "Cio" if cio else "IATF"))
+        lancadas += 1
+    return {"lancadas": lancadas, "sem_touro": sem_touro, "fora": fora}
 
 
 def lancar_dg_em_massa(db, estacao_id, d):
@@ -330,8 +463,10 @@ def lancar_dg_em_massa(db, estacao_id, d):
     matrizes = _matrizes_da_estacao(db, estacao_id, d.get("ids"))
     marcas = ",".join("?" for _ in matrizes)
     cur = db.execute(
-        f"UPDATE estacao_ias SET dg=?, data_dg=? WHERE rodada=? AND matriz_id IN ({marcas})",
-        [dg, data_dg, rodada] + [m["id"] for m in matrizes],
+        f"""UPDATE estacao_ias
+            SET dg_cio=CASE WHEN ? IS dg THEN dg_cio ELSE 0 END, dg=?, data_dg=?
+            WHERE rodada=? AND matriz_id IN ({marcas})""",
+        [dg, dg, data_dg, rodada] + [m["id"] for m in matrizes],
     )
     return {"atualizadas": cur.rowcount, "sem_ia": len(matrizes) - cur.rowcount}
 
@@ -440,19 +575,20 @@ def salvar_te(db, estacao, d, te_id=None, usuario_id=None):
         txt(d.get("grau")), txt(d.get("cl")), dg_pv(d.get("dg")),
         sexagem_mf(d.get("sexagem")),
         1 if d.get("perda") else 0, txt(d.get("obs")),
+        txt(d.get("veterinario")) or txt(parametros(db, estacao_id)["veterinario_te"]),
     )
     if te_id is None:
         cur = db.execute("""
             INSERT INTO estacao_tes (estacao_id, data_te, receptora_id, tipo, aspiracao_id,
                 embriao_lote_id, embriao_movimento_id, doadora, touro, grau, cl, dg,
-                sexagem, perda, obs, created_by)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                sexagem, perda, obs, veterinario, created_by)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """, (estacao_id,) + valores + (usuario_id,))
         return cur.lastrowid
     db.execute("""
         UPDATE estacao_tes SET data_te=?, receptora_id=?, tipo=?, aspiracao_id=?,
             embriao_lote_id=?, embriao_movimento_id=?, doadora=?, touro=?, grau=?, cl=?,
-            dg=?, sexagem=?, perda=?, obs=?
+            dg=?, sexagem=?, perda=?, obs=?, veterinario=?
         WHERE id=?
     """, valores + (te_id,))
     return te_id

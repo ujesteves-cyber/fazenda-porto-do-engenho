@@ -152,6 +152,10 @@ def init_db():
     with open(os.path.join(os.path.dirname(__file__), 'schema.sql'), encoding='utf-8') as f:
         db.executescript(f.read())
 
+    # Migração do módulo Estação de Monta (colunas novas e nomes de lote)
+    from estacao import dados as estacao_dados
+    estacao_dados.migrar(db)
+
     # Migração: coluna `papel` em usuarios (bancos legados)
     cols = [r[1] for r in db.execute("PRAGMA table_info(usuarios)").fetchall()]
     if 'papel' not in cols:
