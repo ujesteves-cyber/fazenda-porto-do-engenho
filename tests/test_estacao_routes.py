@@ -57,13 +57,13 @@ def test_api_exige_login():
 def test_sem_estacao_a_api_avisa_e_as_paginas_abrem(client):
     r = client.get("/estacao/api/dashboard")
     assert r.status_code == 404 and r.json["sem_estacao"] is True
-    for pagina in ("", "iatf", "te", "semen", "custos", "agenda", "config"):
+    for pagina in ("", "iatf", "te", "fotos", "semen", "custos", "agenda", "config"):
         assert client.get(f"/estacao/{pagina}").status_code == 200
     assert client.get("/estacao/api/config").json["estacao"] is None
 
 
 def test_paginas_abrem_com_estacao(client, estacao):
-    for pagina in ("", "iatf", "te", "semen", "custos", "agenda", "config"):
+    for pagina in ("", "iatf", "te", "fotos", "semen", "custos", "agenda", "config"):
         r = client.get(f"/estacao/{pagina}")
         assert r.status_code == 200
         assert "2026/2027" in r.get_data(as_text=True)

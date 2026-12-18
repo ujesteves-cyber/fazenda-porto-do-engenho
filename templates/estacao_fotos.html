@@ -1,0 +1,574 @@
+{% extends "estacao_base.html" %}
+
+{% block estacao %}
+<!-- ── Lista: enviar, conferir, histórico ── -->
+<div id="vLista">
+    <div class="panel">
+        <div class="panel-header"><h2>Lançar por foto</h2></div>
+        <div class="panel-body">
+            <p class="ef-intro">Envie a foto da folha do caderno, o relatório do veterinário ou o PDF do Esteio.
+                O PecIA lê a folha e monta os lançamentos; <strong>nada entra na estação antes de você conferir e confirmar</strong>.</p>
+            <div class="est-aviso" id="avisoIa" hidden>A leitura automática de fotos está sem a chave da IA no servidor
+                (a mesma do PecIA). O PDF do Esteio é lido normalmente; as fotos podem ser digitadas à mão na conferência.</div>
+            <div class="ef-envio">
+                <label class="btn btn-red ef-botao">Tirar foto
+                    <input type="file" accept="image/*" capture="environment" onchange="escolher(this)" hidden></label>
+                <label class="btn btn-outline ef-botao">Escolher fotos ou PDF
+                    <input type="file" accept="image/*,application/pdf" multiple onchange="escolher(this)" hidden></label>
+            </div>
+            <div id="escolhidos" hidden>
+                <ul class="ef-escolhidos" id="listaEscolhidos"></ul>
+                <label class="est-check" id="opJuntas" hidden><input type="checkbox" id="mesmaFolha">
+                    As fotos são páginas da mesma folha (um lançamento só)</label>
+                <div class="ef-envio">
+                    <button type="button" class="btn btn-red" onclick="enviar()">Enviar e ler</button>
+                    <button type="button" class="btn btn-outline" onclick="limparEscolhidos()">Cancelar</button>
+                </div>
+            </div>
+            <p class="est-nota">Lê: IATF, retorno (cio), protocolo (D0/D8/D10), diagnóstico de gestação e relatório de TE.
+                Foto de frente, com a folha inteira e sem sombra, dá menos dúvida na leitura.</p>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header"><h2>Para conferir <span class="ef-conta" id="nAbertas"></span></h2></div>
+        <div class="panel-body">
+            <div id="abertas"></div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <div class="panel-header"><h2>Lançadas</h2></div>
+        <div class="panel-body est-rolagem">
+            <table class="data-table est-tabela" data-fixa>
+                <thead><tr><th>Lançada em</th><th>Folha</th><th>O que entrou</th><th>Conferida por</th><th></th></tr></thead>
+                <tbody id="lancadas"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ── Conferência de uma folha ── -->
+<div id="vFolha" hidden>
+    <div class="ef-topo">
+        <button type="button" class="btn btn-outline btn-sm" onclick="voltar()">← Voltar</button>
+        <h2 id="fTitulo"></h2>
+    </div>
+    <div class="ef-lendo" id="fLendo" hidden>
+        <div class="ef-giro" aria-hidden="true"></div>
+        <p><strong>Lendo a folha…</strong><br>Leva de alguns segundos a uns dois minutos. Pode sair desta tela: a folha fica em "Para conferir".</p>
+    </div>
+    <div class="ef-corpo" id="fCorpo">
+        <aside class="ef-foto">
+            <div class="ef-foto-barra">
+                <span id="fPaginas"></span>
+                <span class="ef-zoom">
+                    <span class="ef-zoom-botoes">
+                        <button type="button" class="est-link" onclick="zoom(-1)" aria-label="Diminuir a foto">−</button>
+                        <button type="button" class="est-link" onclick="zoom(1)" aria-label="Aumentar a foto">+</button>
+                    </span>
+                    <button type="button" class="est-link ef-esconder" id="fEsconder" onclick="alternarFoto()">Esconder</button>
+                </span>
+            </div>
+            <div class="ef-foto-rolo" id="fFoto"></div>
+        </aside>
+        <section class="ef-dados">
+            <div class="est-aviso ef-erro" id="fErroLeitura" hidden></div>
+            <div class="panel">
+                <div class="panel-body">
+                    <div class="est-form tres" id="fCabecalho"></div>
+                    <p class="est-nota" id="fOque"></p>
+                    <div class="est-aviso" id="fObs" hidden></div>
+                    <div class="est-aviso ef-erro" id="fErros" hidden></div>
+                    <div class="est-aviso" id="fAvisos" hidden></div>
+                </div>
+            </div>
+            <div class="est-chips" id="fChips"></div>
+            <div class="ef-linhas" id="fLinhas"></div>
+            <button type="button" class="btn btn-outline btn-sm" id="fMais" onclick="maisLinha()">+ linha</button>
+            <div class="ef-rodape" id="fRodape">
+                <span class="ef-resumo" id="fResumo"></span>
+                <span class="espaco"></span>
+                <button type="button" class="btn btn-outline btn-sm" id="fReler" onclick="reler()">Ler de novo</button>
+                <button type="button" class="btn btn-outline btn-sm" id="fDescartar" onclick="descartar(FT.foto.id, true)">Descartar</button>
+                <button type="button" class="btn btn-red" id="fLancar" onclick="pedirConfirmacao()">Confirmar e lançar</button>
+            </div>
+        </section>
+    </div>
+</div>
+
+<div class="est-modal" id="mConfirma" role="dialog" aria-modal="true" aria-labelledby="mConfirmaT">
+    <div class="caixa">
+        <h3 id="mConfirmaT">Confirmar lançamento</h3>
+        <p class="sub" id="mConfirmaSub"></p>
+        <ul class="ef-confirma" id="mConfirmaLista"></ul>
+        <div class="rodape">
+            <button type="button" class="btn btn-outline" onclick="EST.fechar('mConfirma')">Voltar à conferência</button>
+            <button type="button" class="btn btn-red" onclick="lancar()">Lançar</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block estacao_scripts %}
+<script>
+const FT = { lista: null, foto: null, folha: null, opcoes: null, filtro: 'todas', seq: 0, escala: 100 };
+const escolhidos = [];
+
+const ROTULO = { nova: 'Nova', difere: 'Muda', igual: 'Já lançada', erro: 'Erro' };
+const CLASSE = { nova: 'prenhe', difere: 'aguardando', igual: '', erro: 'vazia' };
+const OQUE = {
+    iatf: 'Cada vaca recebe a IATF nesta data, na próxima rodada livre.',
+    cio: 'Cada vaca recebe a IA de cio na data da linha. A rodada anterior, se estiver sem DG, fica Vazia nessa data.',
+    protocolo: 'A rodada anterior sem DG fica Vazia no D0, e a IATF da rodada seguinte entra no D10 com o touro da folha.',
+    dg: 'O resultado vai para a última IA lançada de cada vaca.',
+    te: 'Cada linha vira uma TE a fresco. Receptora que ainda não está no cadastro é cadastrada ao confirmar, e a aspiração (OPU) da doadora é criada se não existir.',
+};
+const CAMPOS = {
+    iatf: ['brinco', 'touro'], cio: ['brinco', 'touro', 'data'], protocolo: ['brinco', 'touro'],
+    dg: ['brinco', 'dg'], te: ['brinco', 'doadora', 'touro', 'dg', 'sexo'], '': ['brinco', 'touro'],
+};
+
+const e = EST.esc;
+const quando = iso => iso ? new Date(iso).toLocaleString('pt-BR',
+    { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+/* ── envio ───────────────────────────────────────────────── */
+
+function escolher(input) {
+    for (const f of input.files) escolhidos.push(f);
+    input.value = '';
+    desenharEscolhidos();
+}
+function limparEscolhidos() { escolhidos.length = 0; desenharEscolhidos(); }
+function tirarEscolhido(i) { escolhidos.splice(i, 1); desenharEscolhidos(); }
+function desenharEscolhidos() {
+    document.getElementById('escolhidos').hidden = !escolhidos.length;
+    document.getElementById('opJuntas').hidden = escolhidos.length < 2;
+    document.getElementById('listaEscolhidos').innerHTML = escolhidos.map((f, i) =>
+        `<li><span>${e(f.name)}</span><button type="button" class="est-link perigo" onclick="tirarEscolhido(${i})" aria-label="Tirar ${e(f.name)}">×</button></li>`).join('');
+}
+
+/* Foto de celular vem com 4 a 12 MB: reduz antes de subir (a internet da fazenda agradece). */
+async function reduzir(arquivo) {
+    if (!arquivo.type.startsWith('image/')) return arquivo;
+    try {
+        const bmp = await createImageBitmap(arquivo, { imageOrientation: 'from-image' });
+        const escala = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+        if (escala === 1 && arquivo.size < 1.5e6 && arquivo.type === 'image/jpeg') return arquivo;
+        const tela = document.createElement('canvas');
+        tela.width = Math.round(bmp.width * escala);
+        tela.height = Math.round(bmp.height * escala);
+        tela.getContext('2d').drawImage(bmp, 0, 0, tela.width, tela.height);
+        const blob = await new Promise(ok => tela.toBlob(ok, 'image/jpeg', 0.85));
+        return blob || arquivo;
+    } catch (erro) {
+        return arquivo;     // o servidor ainda tenta abrir o original
+    }
+}
+
+async function enviar() {
+    const r = await EST.tentar(async () => {
+        const fd = new FormData();
+        for (const f of escolhidos) fd.append('arquivos', await reduzir(f), f.name);
+        if (document.getElementById('mesmaFolha').checked) fd.append('mesma_folha', '1');
+        return EST.post('/fotos', fd);
+    });
+    if (!r) return;
+    limparEscolhidos();
+    document.getElementById('mesmaFolha').checked = false;
+    EST.aviso(r.ids.length === 1 ? 'Folha enviada. Lendo…' : `${r.ids.length} folhas enviadas. Lendo…`);
+    await carregarLista();
+    if (r.ids.length === 1) abrir(r.ids[0]);
+}
+
+/* ── lista ───────────────────────────────────────────────── */
+
+function resumoTexto(r) {
+    if (!r) return '';
+    const p = [];
+    if (r.ias) p.push(plural(r.ias, 'IA', 'IAs'));
+    if (r.ias_corrigidas) p.push(plural(r.ias_corrigidas, 'IA corrigida', 'IAs corrigidas'));
+    if (r.vazias) p.push(plural(r.vazias, 'rodada anterior Vazia', 'rodadas anteriores Vazias'));
+    if (r.dgs) p.push(plural(r.dgs, 'DG', 'DGs'));
+    if (r.tes) p.push(plural(r.tes, 'TE', 'TEs'));
+    if (r.tes_corrigidas) p.push(plural(r.tes_corrigidas, 'TE atualizada', 'TEs atualizadas'));
+    if (r.receptoras_novas) p.push(plural(r.receptoras_novas, 'receptora cadastrada', 'receptoras cadastradas'));
+    return p.join(' · ');
+}
+function nomeFolha(f) {
+    const partes = [f.tipo_nome || 'Folha', f.data ? EST.data(f.data) : ''].filter(Boolean);
+    return partes.join(' · ');
+}
+function miniatura(f) {
+    const a = f.arquivos[0];
+    if (!a) return '';
+    return a.pdf ? '<span class="ef-mini pdf">PDF</span>'
+        : `<img class="ef-mini" src="/estacao/api/fotos/${f.id}/arquivo/0" alt="" loading="lazy">`;
+}
+
+async function carregarLista() {
+    FT.lista = await EST.get('/fotos');
+    document.getElementById('avisoIa').hidden = FT.lista.ia_configurada;
+    const abertas = FT.lista.abertas;
+    document.getElementById('nAbertas').textContent = abertas.length ? abertas.length : '';
+    document.getElementById('abertas').innerHTML = abertas.length ? abertas.map(f => {
+        const estado = f.status === 'lendo' ? '<span class="est-tag aguardando">Lendo…</span>'
+            : f.status === 'erro' ? '<span class="est-tag vazia">Não foi lida</span>'
+            : '<span class="est-tag alerta">Conferir</span>';
+        const detalhe = f.status === 'erro' ? e(f.erro || '')
+            : f.status === 'lendo' ? 'A leitura leva de alguns segundos a uns dois minutos.'
+            : plural(f.linhas, 'linha lida', 'linhas lidas') + (f.titulo ? ` · ${e(f.titulo)}` : '');
+        const acao = f.status === 'lendo' ? ''
+            : f.status === 'erro'
+                ? `<button class="btn btn-outline btn-sm" onclick="relerDaLista(${f.id})">Ler de novo</button>
+                   <button class="btn btn-outline btn-sm" onclick="abrir(${f.id})">Digitar à mão</button>`
+                : `<button class="btn btn-red btn-sm" onclick="abrir(${f.id})">Conferir</button>`;
+        return `<div class="ef-cartao">
+            ${miniatura(f)}
+            <div class="ef-cartao-txt">
+                <div class="ef-cartao-t">${e(f.status === 'conferir' ? nomeFolha(f) : (f.arquivos[0] || {}).nome || 'Folha')} ${estado}</div>
+                <div class="ef-cartao-d">${detalhe}</div>
+                <div class="ef-cartao-q">Enviada ${quando(f.criado_em)}${f.criado_por ? ' por ' + e(f.criado_por) : ''}${f.arquivos.length > 1 ? ' · ' + f.arquivos.length + ' páginas' : ''}</div>
+            </div>
+            <div class="ef-cartao-a">${acao}
+                <button class="est-link perigo" onclick="descartar(${f.id})">Descartar</button></div>
+        </div>`;
+    }).join('') : '<p class="est-nota">Nenhuma folha esperando conferência.</p>';
+
+    document.getElementById('lancadas').innerHTML = FT.lista.lancadas.length ? FT.lista.lancadas.map(f => `<tr>
+        <td class="num">${quando(f.confirmado_em)}</td>
+        <td>${e(nomeFolha(f))}<span class="sub">${e(f.titulo)}</span></td>
+        <td>${e(resumoTexto(f.resumo))}</td>
+        <td>${e(f.confirmado_por || '–')}</td>
+        <td class="acoes"><button class="est-link" onclick="abrir(${f.id})">Ver</button></td>
+    </tr>`).join('') : '<tr><td colspan="5" class="est-nota">Nenhuma folha lançada por foto ainda.</td></tr>';
+
+    clearTimeout(FT.relogio);
+    if (!FT.foto && abertas.some(f => f.status === 'lendo')) FT.relogio = setTimeout(carregarLista, 4000);
+}
+
+async function relerDaLista(id) {
+    if (await EST.tentar(() => EST.post(`/fotos/${id}/reler`), 'Lendo de novo…')) carregarLista();
+}
+async function descartar(id, daFolha) {
+    if (!confirm('Descartar esta folha? As fotos são apagadas e nada é lançado.')) return;
+    if (!await EST.tentar(() => EST.del(`/fotos/${id}`), 'Folha descartada.')) return;
+    if (daFolha) voltar(); else carregarLista();
+}
+
+/* ── conferência ─────────────────────────────────────────── */
+
+function abrir(id) { location.hash = 'f' + id; }
+function voltar() { location.hash = ''; }
+
+async function rota() {
+    const m = location.hash.match(/^#f(\d+)$/);
+    clearTimeout(FT.relogio);
+    if (!m) {
+        FT.foto = FT.folha = null;
+        document.getElementById('vFolha').hidden = true;
+        document.getElementById('vLista').hidden = false;
+        return carregarLista();
+    }
+    try {
+        const r = await EST.get('/fotos/' + m[1]);
+        FT.foto = r.foto; FT.folha = r.folha; FT.opcoes = r.opcoes; FT.filtro = 'todas';
+    } catch (erro) {
+        EST.aviso(erro.message, true);
+        return voltar();
+    }
+    document.getElementById('vLista').hidden = true;
+    document.getElementById('vFolha').hidden = false;
+    desenharFolha();
+    if (FT.foto.status === 'lendo') FT.relogio = setTimeout(rota, 4000);
+    else window.scrollTo(0, 0);
+}
+
+const somenteLeitura = () => FT.foto.status === 'lancada';
+
+function desenharFolha() {
+    const f = FT.foto, lendo = f.status === 'lendo';
+    document.getElementById('fTitulo').textContent =
+        f.status === 'lancada' ? 'Folha lançada' : lendo ? 'Lendo a folha' : 'Conferir a folha';
+    document.getElementById('fLendo').hidden = !lendo;
+    document.getElementById('fCorpo').classList.toggle('so-foto', lendo);
+
+    document.getElementById('fPaginas').textContent =
+        f.arquivos.length > 1 ? `${f.arquivos.length} páginas` : (f.arquivos[0] || {}).nome || '';
+    document.getElementById('fFoto').innerHTML = f.arquivos.map(a => {
+        const url = `/estacao/api/fotos/${f.id}/arquivo/${a.n}`;
+        return a.pdf
+            ? `<div class="ef-pdf"><a class="btn btn-outline btn-sm" href="${url}" target="_blank" rel="noopener">Abrir o PDF em outra aba</a>
+               <iframe src="${url}" title="${e(a.nome)}"></iframe></div>`
+            : `<img src="${url}" alt="Página ${a.n + 1} da folha">`;
+    }).join('');
+    aplicarZoom();
+    if (lendo) return;
+
+    const erroLeitura = document.getElementById('fErroLeitura');
+    erroLeitura.hidden = !(f.status === 'erro' && f.erro);
+    erroLeitura.textContent = f.erro ? f.erro + ' Você pode digitar as linhas abaixo.' : '';
+
+    EST.datalist('dlTouros', FT.opcoes.touros);
+    EST.datalist('dlMatrizes', FT.opcoes.matrizes);
+    EST.datalist('dlReceptoras', FT.opcoes.receptoras);
+    EST.datalist('dlDoadoras', FT.opcoes.doadoras);
+    desenharCabecalho();
+    desenharLinhas();
+    atualizarEstados();
+    document.getElementById('fMais').hidden = somenteLeitura();
+    document.getElementById('fReler').hidden = somenteLeitura();
+    document.getElementById('fDescartar').hidden = somenteLeitura();
+    document.getElementById('fLancar').hidden = somenteLeitura();
+}
+
+function desenharCabecalho() {
+    const f = FT.folha, o = FT.opcoes, ro = somenteLeitura() ? ' disabled' : '';
+    const campo = (rotulo, html, dica) =>
+        `<div class="est-campo"><label>${rotulo}</label>${html}${dica ? `<div class="dica">${dica}</div>` : ''}</div>`;
+    const data = (nome, rotulo, dica) =>
+        campo(rotulo, `<input type="date" data-cab="${nome}" value="${e(f[nome])}"${ro}>`, dica);
+    const equipe = (nome, rotulo, padrao) => campo(rotulo,
+        `<input type="text" data-cab="${nome}" value="${e(f[nome])}" placeholder="${e(padrao || '')}"${ro}>`);
+    const tipos = `<select data-cab="tipo"${ro}><option value="">Escolha…</option>${
+        o.tipos.map(t => `<option value="${t.id}"${t.id === f.tipo ? ' selected' : ''}>${e(t.nome)}</option>`).join('')}</select>`;
+    const partes = [campo('Tipo da folha', tipos)];
+    if (f.tipo === 'iatf') partes.push(data('data', 'Data da IATF'), equipe('inseminador', 'Inseminador', o.inseminador_padrao));
+    if (f.tipo === 'cio') partes.push(equipe('inseminador', 'Inseminador', o.inseminador_padrao));
+    if (f.tipo === 'protocolo') partes.push(data('d0', 'D0 (início do protocolo)'),
+        data('d10', 'D10 (dia da IA)', `Em branco: D0 + ${o.dias_iatf} dias.`),
+        equipe('inseminador', 'Inseminador', o.inseminador_padrao));
+    if (f.tipo === 'dg') partes.push(data('data', 'Data do DG'));
+    if (f.tipo === 'te') partes.push(data('data', 'Data da TE'), data('data_opu', 'Data da OPU (aspiração)'),
+        equipe('veterinario', 'Veterinário', o.veterinario_te));
+    document.getElementById('fCabecalho').innerHTML = partes.join('');
+    document.getElementById('fOque').textContent = OQUE[f.tipo] || 'Escolha o tipo da folha para ver o que será lançado.';
+    const obs = document.getElementById('fObs');
+    obs.hidden = !f.observacoes;
+    obs.innerHTML = f.observacoes ? `<strong>Da leitura:</strong> ${e(f.observacoes)}` : '';
+}
+
+function campoLinha(l, c, ro) {
+    const tipo = FT.folha.tipo;
+    if (c === 'brinco') return `<input class="ef-c ef-brinco" data-c="brinco" value="${e(l.brinco)}" placeholder="${tipo === 'te' ? 'Receptora' : 'Brinco'}"
+        list="${tipo === 'te' ? 'dlReceptoras' : 'dlMatrizes'}" autocomplete="off" autocapitalize="characters" aria-label="${tipo === 'te' ? 'Receptora' : 'Brinco'}"${ro}>`;
+    if (c === 'touro') return `<input class="ef-c ef-touro" data-c="touro" value="${e(l.touro)}" placeholder="Touro" list="dlTouros" autocomplete="off" aria-label="Touro"${ro}>`;
+    if (c === 'doadora') return `<input class="ef-c ef-brinco" data-c="doadora" value="${e(l.doadora)}" placeholder="Doadora" list="dlDoadoras" autocomplete="off" aria-label="Doadora"${ro}>`;
+    if (c === 'data') return `<input class="ef-c ef-data" type="date" data-c="data" value="${e(l.data)}" aria-label="Data do cio"${ro}>`;
+    if (c === 'dg') return `<select class="ef-c ef-dg" data-c="dg" aria-label="Diagnóstico"${ro}>
+        <option value="">${tipo === 'te' ? 'Sem DG' : 'DG…'}</option>
+        <option value="P"${l.dg === 'P' ? ' selected' : ''}>P · Prenha</option>
+        <option value="V"${l.dg === 'V' ? ' selected' : ''}>V · Vazia</option></select>`;
+    if (c === 'sexo') return `<select class="ef-c ef-sexo" data-c="sexo" aria-label="Sexo"${ro}>
+        <option value="">Sexo…</option>
+        <option value="M"${l.sexo === 'M' ? ' selected' : ''}>Macho</option>
+        <option value="F"${l.sexo === 'F' ? ' selected' : ''}>Fêmea</option></select>`;
+    return '';
+}
+
+function desenharLinhas() {
+    const f = FT.folha, ro = somenteLeitura() ? ' disabled' : '';
+    const campos = CAMPOS[f.tipo] || CAMPOS[''];
+    document.getElementById('fLinhas').innerHTML = f.linhas.map((l, i) => `<div class="ef-linha" data-i="${i}">
+        <input type="checkbox" class="ef-inc" data-c="incluir" aria-label="Lançar a linha ${i + 1}"${ro}>
+        <span class="ef-n">${i + 1}</span>
+        <div class="ef-campos">${campos.map(c => campoLinha(l, c, ro)).join('')}</div>
+        ${somenteLeitura() ? '<span></span>' : `<button type="button" class="est-link perigo ef-x" data-x aria-label="Tirar a linha ${i + 1}">×</button>`}
+        <div class="ef-estado"></div>
+    </div>`).join('') || '<p class="est-nota">Nenhuma linha. Use "+ linha" para digitar.</p>';
+}
+
+/* Só o que vem da conferência muda aqui: os campos que a pessoa está digitando ficam como estão. */
+function atualizarEstados() {
+    const f = FT.folha, cont = { todas: f.linhas.length, nova: 0, difere: 0, igual: 0, erro: 0, duvida: 0 };
+    document.querySelectorAll('#fLinhas .ef-linha').forEach(div => {
+        const l = f.linhas[Number(div.dataset.i)], est = l.estado || { codigo: 'erro', msg: '', avisos: [] };
+        cont[est.codigo] += 1;
+        if (l.duvida) cont.duvida += 1;
+        div.className = `ef-linha ${est.codigo}${l.duvida ? ' duvida' : ''}${l.incluir ? '' : ' fora'}`;
+        div.hidden = !(FT.filtro === 'todas' || FT.filtro === est.codigo || (FT.filtro === 'duvida' && l.duvida));
+        const inc = div.querySelector('.ef-inc');
+        inc.checked = !!l.incluir;
+        inc.disabled = somenteLeitura() || !(est.codigo === 'nova' || est.codigo === 'difere');
+        const lido = l.touro_lido && l.touro_lido.toUpperCase() !== (l.touro || '').toUpperCase()
+            ? `<span class="ef-lido">na folha: “${e(l.touro_lido)}”</span>` : '';
+        const sugestoes = !somenteLeitura() && est.codigo === 'erro' && (est.sugestoes || []).length
+            ? `<span class="ef-sug">Seria ${est.sugestoes.map(s =>
+                `<button type="button" class="est-chip" data-sug="${e(s)}">${e(s)}</button>`).join(' ')}?</span>` : '';
+        div.querySelector('.ef-estado').innerHTML =
+            `<span class="est-tag ${CLASSE[est.codigo]}">${ROTULO[est.codigo]}</span>
+             ${l.duvida ? `<span class="est-tag alerta">Leitura em dúvida</span>${somenteLeitura() ? ''
+                 : '<button type="button" class="est-link ef-ok" data-ok>Está certo</button>'}` : ''}
+             <span class="ef-msg">${e(est.msg)}</span>${sugestoes}
+             ${(est.avisos || []).map(a => `<span class="ef-aviso">${e(a)}</span>`).join('')}
+             ${lido}${l.obs ? `<span class="ef-lido">${e(l.obs)}</span>` : ''}`;
+    });
+
+    const chips = [['todas', 'Todas'], ['nova', 'Novas'], ['difere', 'Mudam'], ['igual', 'Já lançadas'],
+        ['erro', 'Com erro'], ['duvida', 'Leitura em dúvida']];
+    document.getElementById('fChips').innerHTML = chips
+        .filter(([id]) => id === 'todas' || cont[id])
+        .map(([id, nome]) => `<button type="button" class="est-chip${FT.filtro === id ? ' ativo' : ''}" data-filtro="${id}">${nome}<b>${cont[id]}</b></button>`).join('');
+
+    const caixa = (id, lista, titulo) => {
+        const el = document.getElementById(id);
+        el.hidden = !(lista && lista.length);
+        el.innerHTML = el.hidden ? '' : `<strong>${titulo}</strong><ul>${lista.map(t => `<li>${e(t)}</li>`).join('')}</ul>`;
+    };
+    caixa('fErros', f.erros, 'Falta para lançar:');
+    caixa('fAvisos', f.avisos, 'Atenção:');
+
+    const n = (f.resumo || {}).a_lancar || 0;
+    const botao = document.getElementById('fLancar');
+    botao.textContent = n ? `Confirmar e lançar (${n})` : 'Confirmar e lançar';
+    botao.disabled = !n;
+    document.getElementById('fResumo').textContent = somenteLeitura()
+        ? `Lançada ${quando(FT.foto.confirmado_em)}${FT.foto.confirmado_por ? ' por ' + FT.foto.confirmado_por : ''}: ${resumoTexto(FT.foto.resumo)}`
+        : [plural(cont.todas, 'linha', 'linhas'), cont.nova && plural(cont.nova, 'nova', 'novas'),
+            cont.difere && plural(cont.difere, 'muda', 'mudam'), cont.igual && plural(cont.igual, 'já lançada', 'já lançadas'),
+            cont.erro && `${cont.erro} com erro`].filter(Boolean).join(' · ');
+}
+
+function corpoFolha() {
+    const f = FT.folha;
+    return { folha: {
+        tipo: f.tipo, titulo: f.titulo, data: f.data, data_opu: f.data_opu, d0: f.d0, d10: f.d10,
+        inseminador: f.inseminador, veterinario: f.veterinario,
+        total_informado: f.total_informado, observacoes: f.observacoes,
+        linhas: f.linhas.map(l => ({ brinco: l.brinco, touro: l.touro, touro_lido: l.touro_lido, data: l.data,
+            dg: l.dg, doadora: l.doadora, sexo: l.sexo, obs: l.obs, duvida: !!l.duvida, fora: !!l.fora })),
+    } };
+}
+
+/* Confere no servidor; resposta de uma conferência antiga (a pessoa já mudou outra coisa) é ignorada. */
+async function conferir() {
+    const vez = ++FT.seq, id = FT.foto.id;
+    try {
+        const r = await EST.post(`/fotos/${id}/conferir`, corpoFolha());
+        if (vez !== FT.seq || !FT.foto || FT.foto.id !== id) return;
+        FT.foto.status = 'conferir';
+        document.getElementById('fErroLeitura').hidden = true;
+        r.folha.linhas.forEach((nova, i) => {
+            const l = FT.folha.linhas[i];
+            if (l) { l.estado = nova.estado; l.incluir = nova.incluir; }
+        });
+        FT.folha.erros = r.folha.erros; FT.folha.avisos = r.folha.avisos; FT.folha.resumo = r.folha.resumo;
+        atualizarEstados();
+    } catch (erro) {
+        if (vez === FT.seq) EST.aviso(erro.message, true);
+    }
+}
+
+function linhaVazia() {
+    const ultima = FT.folha.linhas[FT.folha.linhas.length - 1];
+    return { brinco: '', touro: '', touro_lido: '', data: FT.folha.tipo === 'cio' && ultima ? ultima.data : '',
+        dg: '', doadora: '', sexo: '', obs: '', duvida: false, fora: false, incluir: false,
+        estado: { codigo: 'erro', msg: 'Sem brinco.', avisos: [] } };
+}
+function maisLinha() {
+    FT.folha.linhas.push(linhaVazia());
+    desenharLinhas();
+    atualizarEstados();
+    const campos = document.querySelectorAll('#fLinhas .ef-linha:last-child .ef-brinco');
+    if (campos[0]) campos[0].focus();
+}
+
+document.getElementById('fCabecalho').addEventListener('change', ev => {
+    const nome = ev.target.dataset.cab;
+    if (!nome) return;
+    FT.folha[nome] = ev.target.value.trim();
+    if (nome === 'tipo') { desenharCabecalho(); desenharLinhas(); }
+    conferir();
+});
+
+const linhas = document.getElementById('fLinhas');
+linhas.addEventListener('change', ev => {
+    const div = ev.target.closest('.ef-linha'), c = ev.target.dataset.c;
+    if (!div || !c) return;
+    const l = FT.folha.linhas[Number(div.dataset.i)];
+    if (c === 'incluir') {
+        l.fora = !ev.target.checked;
+    } else {
+        let v = ev.target.value.trim();
+        if (c === 'brinco' || c === 'touro' || c === 'doadora') { v = v.toUpperCase(); ev.target.value = v; }
+        l[c] = v;
+        l.duvida = false;       // a pessoa olhou e mexeu nesta linha
+        if (c === 'touro') l.touro_lido = '';
+    }
+    conferir();
+});
+linhas.addEventListener('click', ev => {
+    const div = ev.target.closest('.ef-linha');
+    if (!div) return;
+    const i = Number(div.dataset.i);
+    if (ev.target.dataset.sug) {
+        FT.folha.linhas[i].brinco = ev.target.dataset.sug;
+        FT.folha.linhas[i].duvida = false;
+        div.querySelector('[data-c="brinco"]').value = ev.target.dataset.sug;
+        conferir();
+    } else if ('ok' in ev.target.dataset) {
+        FT.folha.linhas[i].duvida = false;
+        atualizarEstados();
+        conferir();         // guarda no rascunho que a linha foi conferida
+    } else if ('x' in ev.target.dataset) {
+        FT.folha.linhas.splice(i, 1);
+        desenharLinhas();
+        atualizarEstados();
+        conferir();
+    }
+});
+document.getElementById('fChips').addEventListener('click', ev => {
+    const chip = ev.target.closest('[data-filtro]');
+    if (!chip) return;
+    FT.filtro = chip.dataset.filtro;
+    atualizarEstados();
+});
+
+function alternarFoto() {
+    const fechada = document.querySelector('.ef-foto').classList.toggle('fechada');
+    document.getElementById('fEsconder').textContent = fechada ? 'Mostrar a foto' : 'Esconder';
+}
+function zoom(passo) {
+    FT.escala = Math.max(100, Math.min(400, FT.escala + passo * 50));
+    aplicarZoom();
+}
+function aplicarZoom() {
+    document.querySelectorAll('#fFoto img').forEach(img => { img.style.width = FT.escala + '%'; });
+}
+
+async function reler() {
+    if (FT.folha && FT.folha.linhas.length &&
+        !confirm('Ler de novo apaga o que foi conferido nesta folha e começa pela leitura. Continuar?')) return;
+    if (await EST.tentar(() => EST.post(`/fotos/${FT.foto.id}/reler`))) rota();
+}
+
+function pedirConfirmacao() {
+    const f = FT.folha, vao = f.linhas.filter(l => l.incluir);
+    const novas = vao.filter(l => l.estado.codigo === 'nova').length, mudam = vao.length - novas;
+    const ficam = f.linhas.length - vao.length, duvidas = vao.filter(l => l.duvida).length;
+    const comAviso = vao.filter(l => (l.estado.avisos || []).length).length;
+    document.getElementById('mConfirmaSub').textContent =
+        `${(FT.opcoes.tipos.find(t => t.id === f.tipo) || {}).nome || ''} · ${plural(vao.length, 'linha', 'linhas')} para lançar`;
+    const itens = [];
+    if (novas) itens.push(plural(novas, 'lançamento novo', 'lançamentos novos'));
+    if (mudam) itens.push(`${plural(mudam, 'linha muda', 'linhas mudam')} um lançamento que já existe`);
+    if (ficam) itens.push(`${plural(ficam, 'linha fica', 'linhas ficam')} de fora (já lançada, com erro ou desmarcada)`);
+    if (comAviso) itens.push(`${plural(comAviso, 'linha tem', 'linhas têm')} aviso (!): leia antes de lançar`);
+    if (duvidas) itens.push(`${plural(duvidas, 'linha', 'linhas')} com leitura em dúvida que ninguém corrigiu: confira antes`);
+    document.getElementById('mConfirmaLista').innerHTML = itens.map(t => `<li>${e(t)}</li>`).join('');
+    EST.abrir('mConfirma');
+}
+async function lancar() {
+    const r = await EST.tentar(() => EST.post(`/fotos/${FT.foto.id}/lancar`, corpoFolha()));
+    if (!r) return;
+    EST.fechar('mConfirma');
+    EST.aviso('Lançado: ' + resumoTexto(r.resumo));
+    voltar();
+}
+
+window.addEventListener('hashchange', rota);
+rota().catch(erro => EST.aviso(erro.message, true));
+</script>
+{% endblock %}
