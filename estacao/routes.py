@@ -604,3 +604,7 @@ def api_importar(db, est):
             db, planilha, nome=nome, usuario_id=session.get("user_id"))
         resposta["gravado"] = True
     return resposta
+
+
+# rotas do lançamento por foto (usam os decoradores acima)
+from estacao import fotos_rotas  # noqa: E402,F401
