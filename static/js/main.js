@@ -78,7 +78,8 @@ function chartDefaults() {
 document.addEventListener('DOMContentLoaded', () => {
     const path = window.location.pathname;
     document.querySelectorAll('.sidebar-nav a').forEach(a => {
-        if (a.getAttribute('href') === path) {
+        const prefixo = a.dataset.prefixo;
+        if (a.getAttribute('href') === path || (prefixo && path.startsWith(prefixo))) {
             a.classList.add('active');
         }
     });

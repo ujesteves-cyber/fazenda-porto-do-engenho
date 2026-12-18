@@ -97,6 +97,13 @@ app.secret_key = os.getenv('SECRET_KEY', 'dev-secret-key-change-me')
 from revista.routes import revista_bp
 app.register_blueprint(revista_bp, url_prefix="/revista")
 
+# Estação de Monta e TE. O blueprint acessa o banco e o papel do usuário por
+# estes ganchos (resolvidos na chamada), sem importar este módulo.
+from estacao.routes import estacao_bp
+app.register_blueprint(estacao_bp, url_prefix="/estacao")
+app.extensions["fpe_get_db"] = lambda: get_db()
+app.extensions["fpe_is_master"] = lambda: is_master()
+
 # Sessão persistente: usuário fica logado por 365 dias após cada login,
 # mesmo após fechar o navegador. Sai quando clica em "Sair" ou expira.
 _IS_DEV = os.getenv('FLASK_ENV') == 'development'
