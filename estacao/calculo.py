@@ -50,8 +50,13 @@ BASE_APROPRIADO = {
     "Frete e outros": "Igual ao lançado",
 }
 
+TIPOS_IA = ("IATF", "Cio")    # Cio = IA em cio de retorno observado, sem protocolo
+ROTULO_TIPO_IA = {"IATF": "IATF", "Cio": "Cio de retorno"}
+
 # chave -> (padrão, rótulo, grupo, tipo)
 PARAMETROS = {
+    "inseminador_padrao": ("Melriques", "Inseminador (entra sozinho em toda IA lançada sem nome)", "Equipe", "txt"),
+    "veterinario_te":     ("Thiago Bicardi", "Veterinário da TE (entra sozinho em toda transferência)", "Equipe", "txt"),
     "meta_rodada":        (0.5,  "Meta de prenhez por rodada de IATF", "Metas", "pct"),
     "meta_iatf":          (0.8,  "Meta de prenhez acumulada nas 3 rodadas de IATF", "Metas", "pct"),
     "meta_final":         (0.9,  "Meta de prenhez final da estação (com repasse)", "Metas", "pct"),
@@ -60,6 +65,8 @@ PARAMETROS = {
     "dias_iatf":          (10,   "Do D0 até a IATF", "Calendário do protocolo (dias)", "int"),
     "dias_ressinc":       (22,   "Da IATF até o D0 da ressincronização", "Calendário do protocolo (dias)", "int"),
     "dias_dg":            (30,   "Da IATF até o DG (ultrassom)", "Calendário do protocolo (dias)", "int"),
+    "dias_cio_ini":       (18,   "Cio de retorno: começa a observar quantos dias após a IA", "Calendário do protocolo (dias)", "int"),
+    "dias_cio_fim":       (24,   "Cio de retorno: observa até quantos dias após a IA", "Calendário do protocolo (dias)", "int"),
     "gestacao":           (293,  "Gestação (dias)", "Calendário do protocolo (dias)", "int"),
     "idade_embriao":      (7,    "Idade do embrião na TE (dias)", "Calendário do protocolo (dias)", "int"),
     "dias_d0_te":         (17,   "Do D0 da receptora até a TE", "Calendário do protocolo (dias)", "int"),
@@ -233,6 +240,10 @@ def resultado_matriz(situacao, dgs, tem_ia, dg_final, perda):
     return "Não inseminada"
 
 
+def tipo_ia(ia):
+    return "Cio" if (ia or {}).get("tipo") == "Cio" else "IATF"
+
+
 def touro_r1(m):
     """Touro da R1: o da IA, se já feita; senão o previsto no plano."""
     ia1 = _ia(m, 1)
@@ -267,6 +278,10 @@ def avaliar_matriz(m, p, precos, prot, hoje):
 
     n_ias = sum(tem.values())
     n_dgs = sum(1 for d in dgs.values() if d in ("P", "V"))
+    # IA em cio de retorno não usa protocolo; V por retorno ao cio não teve ultrassom
+    n_iatf = sum(1 for r in RODADAS if tem[r] and tipo_ia(ias[r]) == "IATF")
+    n_ultrassons = sum(1 for r in RODADAS
+                       if dgs[r] in ("P", "V") and not (ias[r] or {}).get("dg_cio"))
     n_p = sum(1 for d in dgs.values() if d == "P")
 
     data_ia1 = para_data((ias[1] or {}).get("data_ia"))
@@ -278,14 +293,14 @@ def avaliar_matriz(m, p, precos, prot, hoje):
     idade = _meses_completos(nasc, data_ia1) if (nasc and data_ia1) else None
 
     base = prot["novilha"] if _eh_novilha(m.get("categoria")) else prot["vaca"]
-    custo_prot = base * n_ias
+    custo_prot = base * n_iatf
     custo_semen = sum(
         _num(precos.get(norm(ias[r].get("touro")))) for r in RODADAS if tem[r]
     ) * p["doses_ia"]
     custo = (
         custo_prot
         + n_ias * (p["custo_mao_obra_ia"] + p["custo_material_ia"])
-        + (n_dgs + (1 if dg_final else 0)) * p["custo_dg"]
+        + (n_ultrassons + (1 if dg_final else 0)) * p["custo_dg"]
         + custo_semen
     )
 
@@ -315,6 +330,7 @@ def avaliar_matriz(m, p, precos, prot, hoje):
         "n_ias": n_ias,
         "doses": n_ias * p["doses_ia"],
         "n_dgs": n_dgs,
+        "n_ultrassons": n_ultrassons,
         "n_p": n_p,
         "dpp": dpp,
         "idade_meses": idade,
@@ -681,7 +697,34 @@ def _por_grupo(pares, campo, ordem):
     return linhas, total
 
 
-def _por_inseminador(matrizes):
+def _por_tipo(matrizes):
+    """IATF (protocolo) × IA em cio de retorno: IAs, diagnóstico e taxa de concepção."""
+    g = {t: Counter() for t in TIPOS_IA}
+    intervalos = []
+    for m in matrizes:
+        for r in RODADAS:
+            ia = _ia(m, r)
+            if not ia:
+                continue
+            c = g[tipo_ia(ia)]
+            c["ias"] += 1
+            c["p"] += ia.get("dg") == "P"
+            c["v"] += ia.get("dg") == "V"
+            anterior = _ia(m, r - 1) if r > 1 else None
+            if tipo_ia(ia) == "Cio" and anterior:
+                d0, d1 = para_data(anterior.get("data_ia")), para_data(ia.get("data_ia"))
+                if d0 and d1:
+                    intervalos.append((d1 - d0).days)
+    total = sum(c["ias"] for c in g.values())
+    return [{
+        "tipo": ROTULO_TIPO_IA[t], "ias": c["ias"], "diagnosticadas": c["p"] + c["v"],
+        "prenhes": c["p"], "taxa": taxa(c["p"], c["p"] + c["v"]), "pct_ias": taxa(c["ias"], total),
+        "intervalo_medio": (sum(intervalos) / len(intervalos)
+                            if t == "Cio" and intervalos else None),
+    } for t, c in g.items()]
+
+
+def _por_inseminador(matrizes, padrao=None):
     g = defaultdict(Counter)
     total = 0
     for m in matrizes:
@@ -689,7 +732,8 @@ def _por_inseminador(matrizes):
             ia = _ia(m, r)
             if not ia:
                 continue
-            nome = (ia.get("inseminador") or "").strip() or "(não informado)"
+            nome = ((ia.get("inseminador") or "").strip() or (padrao or "").strip()
+                    or "(não informado)")
             g[nome]["ias"] += 1
             g[nome]["p"] += ia.get("dg") == "P"
             g[nome]["v"] += ia.get("dg") == "V"
@@ -781,7 +825,7 @@ def custos(est, p, prot, pares, tes_av, semen):
     embrioes_previstos = asp_previstas * p["embrioes_por_asp"]
 
     total_ias = sum(av["n_ias"] for av in avs)
-    dgs_iatf = sum(av["n_dgs"] for av in avs) + sum(1 for m in matrizes if m.get("dg_final"))
+    dgs_iatf = sum(av["n_ultrassons"] for av in avs) + sum(1 for m in matrizes if m.get("dg_final"))
     dgs_te = sum(1 for te, _ in tes_av if te.get("dg") in ("P", "V"))
     asp_feitas = [a for a in aspiracoes if para_data(a.get("data"))]
     embrioes = sum(_num(a.get("embrioes")) for a in aspiracoes)
@@ -922,12 +966,13 @@ def agenda(est, p, tes_av, hoje):
     """
     d8, d10 = int(p["dias_d8"]), int(p["dias_iatf"])
     ressinc, dg = int(p["dias_ressinc"]), int(p["dias_dg"])
+    cio_ini, cio_fim = int(p["dias_cio_ini"]), int(p["dias_cio_fim"])
     eventos = []
 
-    def add(d, lote, manejo, animais, tipo):
+    def add(d, lote, manejo, animais, tipo, ate=None):
         if d and animais:
             eventos.append({"data": d, "lote": lote, "manejo": manejo,
-                            "animais": animais, "tipo": tipo})
+                            "animais": animais, "tipo": tipo, "ate": ate})
 
     aptas = [m for m in est.get("matrizes") or []
              if (m.get("situacao") or "Apta") == "Apta"]
@@ -961,6 +1006,12 @@ def agenda(est, p, tes_av, hoje):
                 c["ressinc"] += 1
     for (lote, r, d), c in grupos.items():
         add(d + timedelta(days=dg), lote, f"R{r} DG: {p['desc_dg']}", c["pendente"], "dg")
+        if cio_fim >= cio_ini > 0:
+            fim = d + timedelta(days=cio_fim)
+            add(d + timedelta(days=cio_ini), lote,
+                f"R{r} cio de retorno: observar até {fim.strftime('%d/%m')}; "
+                "quem voltar ao cio está vazia",
+                c["pendente"], "cio", ate=fim)
         if c["ressinc"]:
             d0 = d + timedelta(days=ressinc)
             add(d0, lote, f"R{r + 1} D0 (ressincronização): {p['desc_d0']}", c["ressinc"], "d0")
@@ -998,6 +1049,9 @@ def agenda(est, p, tes_av, hoje):
     for e in eventos:
         e["dias"] = (e["data"] - hoje).days
         e["quando"] = _quando(e["data"], hoje)
+        ate = e.pop("ate")
+        if ate and e["data"] < hoje <= ate:      # janela de observação já aberta
+            e["dias"], e["quando"] = 0, "Em andamento"
         e["data"] = iso(e["data"])
     return eventos
 
@@ -1136,7 +1190,8 @@ def resumo(est, hoje=None):
         "acumulada": acumulada,
         "por_categoria": por_categoria, "total_categoria": total_categoria,
         "por_lote": por_lote, "total_lote": total_lote,
-        "por_inseminador": _por_inseminador(matrizes),
+        "por_inseminador": _por_inseminador(matrizes, p["inseminador_padrao"]),
+        "por_tipo": _por_tipo(matrizes),
         "semen": [l for l in semen if l["usadas_iatf"] or l["usadas_fiv"] or l["compradas"]
                   or l["plano_principal"] or l["estoque_inicial"]],
         "semen_total": totais_semen(semen),

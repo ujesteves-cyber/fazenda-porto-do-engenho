@@ -22,7 +22,7 @@ def ia(data, touro="TOURO A", dg=None, inseminador=None):
 
 def matriz(brinco, ias=None, **kw):
     base = {"id": hash(brinco) % 10000, "brinco": brinco, "categoria": "MULTIPARA",
-            "lote": "PARIDAD", "situacao": "Apta", "semen_principal": "TOURO A",
+            "lote": "PARIDAS", "situacao": "Apta", "semen_principal": "TOURO A",
             "ias": ias or {}}
     base.update(kw)
     return base
@@ -31,7 +31,7 @@ def matriz(brinco, ias=None, **kw):
 def estacao(matrizes, **kw):
     est = {
         "estacao": {"id": 1, "nome": "2026/2027"}, "params": {},
-        "lotes": [{"id": 1, "nome": "PARIDAD", "d0_r1": None}],
+        "lotes": [{"id": 1, "nome": "PARIDAS", "d0_r1": None}],
         "matrizes": matrizes, "protocolo": PROTOCOLO,
         "semen": [{"id": 1, "touro": "TOURO A", "estoque_inicial": 0, "preco_dose": 30},
                   {"id": 2, "touro": "TOURO B", "estoque_inicial": 10, "preco_dose": None}],
@@ -247,26 +247,27 @@ def test_agenda_sai_das_ias_reais_e_do_d0_planejado():
         matriz("A3", {1: ia("2026-10-30", dg="P")}),       # prenhe: nada a fazer
         matriz("A4", lote="NOVILHAS"),
     ]
-    est = estacao(matrizes, lotes=[{"id": 1, "nome": "PARIDAD", "d0_r1": None},
+    est = estacao(matrizes, lotes=[{"id": 1, "nome": "PARIDAS", "d0_r1": None},
                                    {"id": 2, "nome": "NOVILHAS", "d0_r1": "2026-12-20"}])
     ctx = calculo.avaliar(est, HOJE)
     eventos = calculo.agenda(est, ctx["p"], ctx["tes_av"], HOJE)
     resumo = [(e["data"], e["lote"], e["manejo"].split(":")[0], e["animais"]) for e in eventos]
     assert resumo == [
         ("2026-12-20", "NOVILHAS", "R1 D0", 1),
-        ("2026-12-26", "PARIDAD", "R2 D0 (ressincronização)", 2),   # IA + 22 dias
+        ("2026-12-22", "PARIDAS", "R1 cio de retorno", 2),          # IA + 18 dias (até IA + 24)
+        ("2026-12-26", "PARIDAS", "R2 D0 (ressincronização)", 2),   # IA + 22 dias
         ("2026-12-28", "NOVILHAS", "R1 D8", 1),
         ("2026-12-30", "NOVILHAS", "R1 IATF", 1),
-        ("2027-01-03", "PARIDAD", "R1 DG", 2),                      # IA + 30 dias
-        ("2027-01-03", "PARIDAD", "R2 D8", 2),
-        ("2027-01-05", "PARIDAD", "R2 IATF", 2),
+        ("2027-01-03", "PARIDAS", "R1 DG", 2),                      # IA + 30 dias
+        ("2027-01-03", "PARIDAS", "R2 D8", 2),
+        ("2027-01-05", "PARIDAS", "R2 IATF", 2),
     ]
     assert eventos[0]["quando"] == "Em 3 dias"
 
 
 def test_calendario_do_lote_planeja_as_tres_rodadas():
     est = estacao([matriz("A1", {1: ia("2026-10-30", dg="P")})],
-                  lotes=[{"id": 1, "nome": "PARIDAD", "d0_r1": "2026-10-20"}])
+                  lotes=[{"id": 1, "nome": "PARIDAS", "d0_r1": "2026-10-20"}])
     ctx = calculo.avaliar(est, HOJE)
     lote = calculo.calendario_lotes(est, ctx["p"], ctx["pares"])[0]
     r1, r2 = lote["rodadas"][0], lote["rodadas"][1]
@@ -302,3 +303,46 @@ def test_hoje_usa_o_fuso_da_fazenda():
     # 01:30 UTC do dia 18 ainda é dia 17 em São Paulo
     assert calculo.hoje_local(datetime(2026, 12, 18, 1, 30, tzinfo=timezone.utc)) == date(2026, 12, 17)
     assert calculo.hoje_local(datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)) == date(2026, 12, 18)
+
+
+# ── IA em cio de retorno ────────────────────────────────────────────
+
+def ia_cio(data, touro="TOURO A", dg=None):
+    return {"data_ia": data, "touro": touro, "dg": dg, "inseminador": None, "tipo": "Cio"}
+
+
+def test_ia_em_cio_de_retorno_nao_tem_custo_de_protocolo_nem_de_ultrassom_no_v_anterior():
+    """Vaca pega no cio: a IATF anterior fica V (sem ultrassom) e a IA nova não usa hormônio."""
+    r1 = {**ia("2026-10-30", dg="V"), "dg_cio": 1}
+    matrizes = [matriz("A1", {1: r1, 2: ia_cio("2026-11-20", dg="P")}),
+                matriz("A2", {1: ia("2026-10-30", dg="V"), 2: ia("2026-11-30", dg="P")})]
+    est = estacao(matrizes, params={"custo_dg": 10, "custo_mao_obra_ia": 5})
+    ctx = calculo.avaliar(est, HOJE)
+    por_brinco = {m["brinco"]: av for m, av in ctx["pares"]}
+    prot = ctx["prot"]["vaca"]
+    assert por_brinco["A1"]["custo_protocolo"] == pytest.approx(prot)          # só a IATF da R1
+    assert por_brinco["A2"]["custo_protocolo"] == pytest.approx(2 * prot)
+    assert por_brinco["A1"]["resultado"] == "Prenhe R2"
+    assert por_brinco["A1"]["n_ias"] == 2
+    custos = {c["categoria"]: c for c in calculo.resumo(est, HOJE)["custos"]["categorias"]}
+    assert custos["Hormônios e implantes"]["apropriado"] == pytest.approx(3 * prot)
+    assert custos["Ultrassom (DG)"]["apropriado"] == 30                         # 3 ultrassons, não 4
+    assert custos["Mão de obra e veterinário"]["apropriado"] == 20              # 4 IAs
+
+
+def test_resumo_separa_iatf_de_ia_em_cio():
+    matrizes = [matriz("A1", {1: ia("2026-10-30", dg="V"), 2: ia_cio("2026-11-20", dg="P")}),
+                matriz("A2", {1: ia("2026-10-30", dg="P")}),
+                matriz("A3", {1: ia("2026-10-30", dg="V"), 2: ia_cio("2026-11-19")})]
+    tipos = {t["tipo"]: t for t in calculo.resumo(estacao(matrizes), HOJE)["por_tipo"]}
+    assert (tipos["IATF"]["ias"], tipos["IATF"]["prenhes"], tipos["IATF"]["taxa"]) == (3, 1, pytest.approx(1 / 3))
+    assert (tipos["Cio de retorno"]["ias"], tipos["Cio de retorno"]["diagnosticadas"],
+            tipos["Cio de retorno"]["taxa"]) == (2, 1, 1.0)
+    assert tipos["Cio de retorno"]["intervalo_medio"] == pytest.approx(20.5)    # 21 e 20 dias
+
+
+def test_ia_sem_inseminador_conta_para_o_inseminador_padrao():
+    matrizes = [matriz("A1", {1: ia("2026-10-30", dg="P")}),
+                matriz("A2", {1: ia("2026-10-30", inseminador="João")})]
+    r = calculo.resumo(estacao(matrizes, params={"inseminador_padrao": "Melriques"}), HOJE)
+    assert {l["nome"]: l["ias"] for l in r["por_inseminador"]} == {"Melriques": 1, "João": 1}

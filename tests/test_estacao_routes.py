@@ -24,7 +24,7 @@ def estacao(client):
     ids = []
     for brinco in ("A1", "A2", "A3", "A4"):
         r = client.post("/estacao/api/matrizes", json={
-            "brinco": brinco, "categoria": "multipara", "lote": "paridad",
+            "brinco": brinco, "categoria": "multipara", "lote": "paridas",
             "semen_principal": "touro a", "semen_reserva": "touro b"})
         assert r.status_code == 200, r.json
         ids.append(r.json["id"])
@@ -72,7 +72,7 @@ def test_paginas_abrem_com_estacao(client, estacao):
 def test_lancamento_de_ia_e_dg_em_massa(client, estacao):
     r = client.post("/estacao/api/iatf/ia-em-massa", json={
         "ids": estacao[:3], "rodada": 1, "data_ia": "2026-10-30", "inseminador": "João"})
-    assert r.json == {"ok": True, "lancadas": 3, "sem_touro": []}
+    assert r.json == {"ok": True, "lancadas": 3, "sem_touro": [], "fora": []}
     r = client.post("/estacao/api/iatf/dg-em-massa", json={
         "ids": estacao[:2], "rodada": 1, "dg": "P", "data_dg": "2026-11-29"})
     assert r.json == {"ok": True, "atualizadas": 2, "sem_ia": 0}
@@ -93,8 +93,8 @@ def test_lancamento_de_ia_e_dg_em_massa(client, estacao):
     assert por_brinco["A3"]["resultado"] == "Aguardando DG R2"
     assert por_brinco["A3"]["ias"]["2"]["touro"] == "TOURO B"
     assert por_brinco["A4"]["resultado"] == "Não inseminada"
-    assert iatf["opcoes"]["lotes"] == ["PARIDAD"]
-    assert iatf["opcoes"]["inseminadores"] == ["João"]
+    assert iatf["opcoes"]["lotes"] == ["PARIDAS"]
+    assert iatf["opcoes"]["inseminadores"] == ["João", "Melriques"]     # R2 sem nome: padrão
 
     k = client.get("/estacao/api/dashboard").json["kpis"]
     assert k["aptas"] == 4 and k["total_ias"] == 4 and k["prenhes"] == 2
@@ -118,7 +118,7 @@ def test_ia_em_massa_valida_entrada(client, estacao):
 def test_edicao_completa_da_matriz(client, estacao):
     mid = estacao[0]
     r = client.put(f"/estacao/api/matrizes/{mid}", json={
-        "brinco": "A1", "categoria": "MULTIPARA", "lote": "PARIDAD", "situacao": "Apta",
+        "brinco": "A1", "categoria": "MULTIPARA", "lote": "PARIDAS", "situacao": "Apta",
         "semen_principal": "TOURO A", "data_parto": "2026-09-01",
         "touro_repasse": "touro x", "dg_final": "P", "concepcao_repasse": "2027-01-10",
         "ias": {"1": {"data_ia": "2026-10-30", "touro": "TOURO A", "dg": "V"},
@@ -192,7 +192,7 @@ def test_parametros_e_calendario(client, estacao):
 
     agenda = client.get("/estacao/api/agenda").json
     lote = agenda["lotes"][0]
-    assert lote["nome"] == "PARIDAD" and lote["aptas"] == 4 and agenda["eventos"] == []
+    assert lote["nome"] == "PARIDAS" and lote["aptas"] == 4 and agenda["eventos"] == []
     assert client.put(f"/estacao/api/lotes/{lote['id']}", json={"d0_r1": "2026-12-20"}).status_code == 200
     eventos = client.get("/estacao/api/agenda").json["eventos"]
     assert [(e["data"], e["animais"]) for e in eventos] == [
@@ -287,7 +287,7 @@ def test_importar_planilha_previa_e_confirmacao(client, tmp_path):
     assert previa.status_code == 200, previa.json
     assert previa.json["gravado"] is False and previa.json["nome"] == "2026/2027"
     assert previa.json["contagens"]["matrizes"] == 6 and previa.json["existente"] is None
-    assert len(previa.json["avisos"]) == 5
+    assert len(previa.json["avisos"]) == 6      # inclui o lote PARIDAD corrigido para PARIDAS
     assert client.get("/estacao/api/dashboard").status_code == 404      # prévia não grava
 
     final = enviar(confirmar="1")
@@ -342,7 +342,7 @@ def test_nova_estacao_vira_a_ativa(client, estacao):
 def test_ficha_com_rodadas_parciais_nao_apaga_as_outras(client, estacao):
     """A ficha só manda as rodadas que o usuário mexeu; as demais ficam como estão."""
     mid = estacao[0]
-    base = {"brinco": "A1", "categoria": "MULTIPARA", "lote": "PARIDAD"}
+    base = {"brinco": "A1", "categoria": "MULTIPARA", "lote": "PARIDAS"}
     client.post("/estacao/api/iatf/ia-em-massa", json={
         "ids": [mid], "rodada": 1, "data_ia": "2026-10-30"})
     client.post("/estacao/api/iatf/dg-em-massa", json={
@@ -431,3 +431,144 @@ def test_importacao_recusa_arquivo_grande_demais(client, monkeypatch):
     r = client.post("/estacao/api/importar", data={
         "arquivo": (io.BytesIO(b"x" * 11), "estacao.xlsx")}, content_type="multipart/form-data")
     assert r.status_code == 400 and "grande" in r.json["erro"]
+
+
+# ── cio de retorno, equipe padrão e lotes ───────────────────────────
+
+def _matriz(client, mid):
+    return next(x for x in client.get("/estacao/api/iatf").json["matrizes"] if x["id"] == mid)
+
+
+def test_ia_em_cio_de_retorno_marca_a_rodada_anterior_como_vazia(client, estacao):
+    a1, a2, a3, a4 = estacao
+    client.post("/estacao/api/iatf/ia-em-massa", json={
+        "ids": [a1, a2, a3], "rodada": 1, "data_ia": "2026-10-30"})
+    client.post("/estacao/api/iatf/dg-em-massa", json={
+        "ids": [a3], "rodada": 1, "dg": "P", "data_dg": "2026-11-29"})
+
+    r = client.post("/estacao/api/iatf/ia-em-massa", json={
+        "ids": [a1, a2, a3, a4], "tipo": "cio", "data_ia": "2026-11-20", "touro_modo": "reserva"})
+    assert r.status_code == 200, r.json
+    assert r.json["lancadas"] == 3
+    assert [(f["brinco"], "prenhe" in f["motivo"].lower()) for f in r.json["fora"]] == [("A3", True)]
+
+    m = _matriz(client, a1)
+    assert (m["ias"]["1"]["dg"], m["ias"]["1"]["data_dg"], m["ias"]["1"]["dg_cio"]) == ("V", "2026-11-20", 1)
+    assert (m["ias"]["2"]["tipo"], m["ias"]["2"]["data_ia"], m["ias"]["2"]["touro"]) == (
+        "Cio", "2026-11-20", "TOURO B")
+    assert m["ias"]["2"]["inseminador"] == "Melriques"          # padrão da fazenda
+    assert m["resultado"] == "Aguardando DG R2"
+    # sem IA anterior: é só uma IA em cio na R1
+    m4 = _matriz(client, a4)
+    assert m4["ias"]["1"]["tipo"] == "Cio" and set(m4["ias"]) == {"1"}
+    # a prenhe não foi tocada
+    assert set(_matriz(client, a3)["ias"]) == {"1"}
+
+    # cio antes (ou no dia) da IA anterior não faz sentido
+    r = client.post("/estacao/api/iatf/ia-em-massa", json={
+        "ids": [a1], "tipo": "cio", "data_ia": "2026-11-20"})
+    assert r.json["lancadas"] == 0 and "anterior" in r.json["fora"][0]["motivo"]
+    # depois de 3 rodadas não há onde lançar
+    client.post("/estacao/api/iatf/ia-em-massa", json={"ids": [a1], "tipo": "cio", "data_ia": "2026-12-11"})
+    r = client.post("/estacao/api/iatf/ia-em-massa", json={"ids": [a1], "tipo": "cio", "data_ia": "2026-12-30"})
+    assert r.json["lancadas"] == 0 and "3" in r.json["fora"][0]["motivo"]
+
+
+def test_dg_lancado_depois_tira_a_marca_de_cio(client, estacao):
+    a1 = estacao[0]
+    client.post("/estacao/api/iatf/ia-em-massa", json={"ids": [a1], "rodada": 1, "data_ia": "2026-10-30"})
+    client.post("/estacao/api/iatf/ia-em-massa", json={"ids": [a1], "tipo": "cio", "data_ia": "2026-11-20"})
+    assert _matriz(client, a1)["ias"]["1"]["dg_cio"] == 1
+    client.post("/estacao/api/iatf/dg-em-massa", json={
+        "ids": [a1], "rodada": 1, "dg": "V", "data_dg": "2026-11-29"})          # mesmo V: mantém
+    assert _matriz(client, a1)["ias"]["1"]["dg_cio"] == 1
+    client.post("/estacao/api/iatf/dg-em-massa", json={
+        "ids": [a1], "rodada": 1, "dg": "P", "data_dg": "2026-11-29"})
+    assert _matriz(client, a1)["ias"]["1"]["dg_cio"] == 0
+
+
+def test_ficha_grava_o_tipo_da_ia(client, estacao):
+    a1 = estacao[0]
+    base = {"brinco": "A1", "categoria": "MULTIPARA", "lote": "PARIDAS"}
+    r = client.put(f"/estacao/api/matrizes/{a1}", json={**base, "ias": {
+        "1": {"data_ia": "2026-10-30", "touro": "TOURO A", "tipo": "Cio"}}})
+    assert r.status_code == 200, r.json
+    assert _matriz(client, a1)["ias"]["1"]["tipo"] == "Cio"
+    r = client.put(f"/estacao/api/matrizes/{a1}", json={**base, "ias": {
+        "1": {"data_ia": "2026-10-30", "touro": "TOURO A", "tipo": "monta"}}})
+    assert r.status_code == 400
+
+
+def test_inseminador_padrao_preenche_e_trocar_o_padrao_nao_muda_o_passado(ambiente, estacao):
+    client, db_path = ambiente
+    a1, a2 = estacao[:2]
+    client.post("/estacao/api/iatf/ia-em-massa", json={"ids": [a1], "rodada": 1, "data_ia": "2026-10-30"})
+    # IA antiga (importada) sem inseminador gravado
+    _sql(db_path, "INSERT INTO estacao_ias (matriz_id, rodada, data_ia, touro) VALUES (?, 1, '2026-10-30', 'TOURO A')", (a2,))
+    assert _matriz(client, a1)["ias"]["1"]["inseminador"] == "Melriques"
+    assert _matriz(client, a2)["ias"]["1"]["inseminador"] == "Melriques"
+    cfg = client.get("/estacao/api/config").json
+    assert {p["chave"]: p["valor"] for p in cfg["parametros"]}["inseminador_padrao"] == "Melriques"
+
+    assert client.put("/estacao/api/parametros", json={"inseminador_padrao": "Zé"}).status_code == 200
+    assert _matriz(client, a2)["ias"]["1"]["inseminador"] == "Melriques"     # o passado fica com quem fez
+    client.post("/estacao/api/iatf/ia-em-massa", json={"ids": [estacao[2]], "rodada": 1, "data_ia": "2026-12-01"})
+    assert _matriz(client, estacao[2])["ias"]["1"]["inseminador"] == "Zé"
+    assert client.get("/estacao/api/iatf").json["opcoes"]["inseminador_padrao"] == "Zé"
+
+
+def test_te_guarda_o_veterinario_com_o_padrao_da_fazenda(client, estacao):
+    rec = client.post("/estacao/api/receptoras", json={"brinco": "R1"}).json["id"]
+    asp = client.post("/estacao/api/aspiracoes", json={
+        "sessao": "OPU-001", "doadora": "D1", "touro1": "Touro A", "data": "2026-12-03"}).json["id"]
+    base = {"data_te": "2026-12-10", "receptora_id": rec, "tipo": "Fresco", "aspiracao_id": asp}
+    tid = client.post("/estacao/api/tes", json=base).json["id"]
+    te = client.get("/estacao/api/te").json
+    assert te["tes"][0]["veterinario"] == te["opcoes"]["veterinario_padrao"] != ""
+    client.put(f"/estacao/api/tes/{tid}", json={**base, "veterinario": "Dra. Ana"})
+    assert client.get("/estacao/api/te").json["tes"][0]["veterinario"] == "Dra. Ana"
+
+
+def test_renomear_lote_leva_matrizes_e_receptoras_junto(client, estacao):
+    client.post("/estacao/api/receptoras", json={"brinco": "R1", "lote": "paridas"})
+    client.post("/estacao/api/matrizes", json={"brinco": "N1", "lote": "novilhas"})
+    lotes = {l["nome"]: l["id"] for l in client.get("/estacao/api/agenda").json["lotes"]}
+    r = client.put(f"/estacao/api/lotes/{lotes['PARIDAS']}", json={"nome": "paridas 2026"})
+    assert r.status_code == 200, r.json
+    iatf = client.get("/estacao/api/iatf").json
+    assert iatf["opcoes"]["lotes"] == ["PARIDAS 2026", "NOVILHAS"]
+    assert {m["lote"] for m in iatf["matrizes"]} == {"PARIDAS 2026", "NOVILHAS"}
+    assert client.get("/estacao/api/te").json["receptoras"][0]["lote"] == "PARIDAS 2026"
+    # nome que já existe é recusado (não mistura dois lotes sem querer)
+    r = client.put(f"/estacao/api/lotes/{lotes['PARIDAS']}", json={"nome": "Novilhas"})
+    assert r.status_code == 409
+    # só o D0 continua funcionando
+    r = client.put(f"/estacao/api/lotes/{lotes['PARIDAS']}", json={"d0_r1": "2026-10-20"})
+    assert r.status_code == 200
+    assert client.get("/estacao/api/agenda").json["lotes"][0]["d0_r1"] == "2026-10-20"
+
+
+def test_migracao_de_banco_antigo_cria_colunas_e_corrige_paridad(tmp_path):
+    from estacao import dados
+    from tests.estacao_util import RAIZ
+    db = sqlite3.connect(tmp_path / "antigo.db")
+    db.row_factory = sqlite3.Row
+    schema = (RAIZ / "schema.sql").read_text(encoding="utf-8")
+    for coluna in ("    tipo         TEXT NOT NULL DEFAULT 'IATF' CHECK (tipo IN ('IATF', 'Cio')),\n",
+                   "    dg_cio       INTEGER NOT NULL DEFAULT 0,\n",
+                   "    veterinario           TEXT,\n"):
+        assert coluna in schema
+        schema = schema.replace(coluna, "")
+    db.executescript(schema)
+    db.execute("INSERT INTO estacoes (nome, ativa) VALUES ('2026/2027', 1)")
+    db.execute("INSERT INTO estacao_lotes (estacao_id, nome) VALUES (1, 'PARIDAD')")
+    db.execute("INSERT INTO estacao_matrizes (estacao_id, brinco, lote) VALUES (1, 'A1', 'PARIDAD')")
+    db.execute("INSERT INTO estacao_receptoras (estacao_id, brinco, lote) VALUES (1, 'R1', 'PARIDAD')")
+    db.execute("INSERT INTO estacao_ias (matriz_id, rodada, data_ia) VALUES (1, 1, '2026-10-30')")
+    dados.migrar(db)
+    dados.migrar(db)      # rodar de novo não muda nada
+    ia = db.execute("SELECT tipo, dg_cio FROM estacao_ias").fetchone()
+    assert (ia["tipo"], ia["dg_cio"]) == ("IATF", 0)
+    assert "veterinario" in [r[1] for r in db.execute("PRAGMA table_info(estacao_tes)")]
+    for tabela, col in (("estacao_lotes", "nome"), ("estacao_matrizes", "lote"), ("estacao_receptoras", "lote")):
+        assert db.execute(f"SELECT {col} FROM {tabela}").fetchone()[0] == "PARIDAS"

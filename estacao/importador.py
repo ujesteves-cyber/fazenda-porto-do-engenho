@@ -13,7 +13,7 @@ from datetime import date, datetime
 import openpyxl
 
 from estacao import calculo
-from estacao.dados import ErroDados
+from estacao.dados import CORRECOES_LOTE, ErroDados
 
 ABAS_OBRIGATORIAS = ["IATF", "Parâmetros"]
 
@@ -133,6 +133,15 @@ class _Leitor:
     def __init__(self, wb):
         self.wb = wb
         self.avisos = []
+        self.lotes_corrigidos = set()
+
+    def lote(self, v):
+        """Nome do lote, com os erros de digitação conhecidos corrigidos."""
+        nome = _maiusc(v)
+        if nome in CORRECOES_LOTE:
+            self.lotes_corrigidos.add(nome)
+            return CORRECOES_LOTE[nome]
+        return nome
 
     def aviso(self, aba, ref, msg):
         self.avisos.append({"aba": aba, "ref": ref, "msg": msg})
@@ -233,7 +242,7 @@ def _ler_iatf(lt, janela):
             "animal": _txt(_col(l, 1)),
             "data_nasc": lt.data(_col(l, 2), "IATF", brinco, "Nascimento"),
             "categoria": _maiusc(_col(l, 3)),
-            "lote": _maiusc(_col(l, 4)),
+            "lote": lt.lote(_col(l, 4)),
             "doadora": 1 if (_txt(_col(l, 5)) or "").upper() == "S" or situacao == "Doadora (FIV)" else 0,
             "semen_principal": _maiusc(_col(l, 6)),
             "semen_reserva": _maiusc(_col(l, 7)),
@@ -256,7 +265,7 @@ def _ler_lotes(lt, matrizes):
     ws = lt.aba("Rodadas")
     if ws is not None:
         for _n, l in _linhas(ws, 0, "Lote IATF"):
-            nome = _maiusc(_col(l, 0))
+            nome = lt.lote(_col(l, 0))
             if nome and nome.startswith("TOTAL"):
                 break  # abaixo do total só há linhas de conferência
             if not nome or nome in vistos:
@@ -353,7 +362,7 @@ def _ler_receptoras(lt):
         vistos.add(calculo.norm(brinco))
         out.append({
             "brinco": brinco, "animal": _txt(_col(l, 1)),
-            "categoria": _maiusc(_col(l, 2)), "lote": _maiusc(_col(l, 3)),
+            "categoria": _maiusc(_col(l, 2)), "lote": lt.lote(_col(l, 3)),
             "data_nasc": lt.data(_col(l, 4), "Receptoras", brinco, "Nascimento"),
             "situacao": _txt(_col(l, 5)) or "Apta",
             "d0_protocolo": lt.data(_col(l, 6), "Receptoras", brinco, "D0 do protocolo"),
@@ -471,10 +480,14 @@ def ler_planilha(arquivo):
         lt.aviso("Sêmen", touro, "Touro usado em IA mas ausente da aba Sêmen "
                                  "(sem preço por dose; cadastre no app).")
 
+    lotes = _ler_lotes(lt, matrizes)
+    for errado in sorted(lt.lotes_corrigidos):
+        lt.aviso("Rodadas", errado, f"Lote \"{errado}\" importado como "
+                                    f"{CORRECOES_LOTE[errado]} (nome corrigido).")
     return {
         "nome": nome,
         "parametros": _ler_parametros(lt),
-        "lotes": _ler_lotes(lt, matrizes),
+        "lotes": lotes,
         "matrizes": matrizes,
         "semen": semen,
         "protocolo": _ler_protocolo(lt),

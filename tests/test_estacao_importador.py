@@ -31,7 +31,7 @@ def test_le_estacao_matrizes_e_ias(planilha):
     por_brinco = {m["brinco"]: m for m in planilha["matrizes"]}
     assert list(por_brinco) == ["A001", "A002", "A003", "A004", "A005", "D001"]
     a1 = por_brinco["A001"]
-    assert a1["categoria"] == "MULTIPARA" and a1["lote"] == "PARIDAD"
+    assert a1["categoria"] == "MULTIPARA" and a1["lote"] == "PARIDAS"
     assert a1["data_nasc"] == "2020-09-01"
     assert a1["ias"] == {1: {"data_ia": "2026-10-30", "touro": "TOURO A",
                              "inseminador": None, "dg": "P"}}
@@ -64,7 +64,7 @@ def test_le_as_demais_abas(planilha):
     assert planilha["parametros"] == {
         "meta_rodada": 0.5, "dias_iatf": 10, "dias_dg": 30, "gestacao": 293,
         "custo_dg": 12, "desc_d0": "implante + benzoato"}
-    assert planilha["lotes"] == [{"nome": "PARIDAD", "d0_r1": "2026-10-20"},
+    assert planilha["lotes"] == [{"nome": "PARIDAS", "d0_r1": "2026-10-20"},
                                  {"nome": "NOVILHAS", "d0_r1": None},
                                  {"nome": "DOADORAS", "d0_r1": None}]
     assert [(s["touro"], s["estoque_inicial"], s["preco_dose"]) for s in planilha["semen"]] == [
@@ -196,3 +196,11 @@ def test_te_congelado_importado_avisa_que_nao_deu_baixa_e_sexagem_vira_m_ou_f(tm
     assert (p["tes"][1]["doadora"], p["tes"][1]["touro"]) == ("144/16", "CIA LANDI")
     aviso = _avisos(p, "sem baixa")
     assert len(aviso) == 1 and aviso[0]["msg"].startswith("1 TE")
+
+
+def test_nome_de_lote_com_erro_de_digitacao_conhecido_e_corrigido(planilha):
+    """A planilha traz "PARIDAD"; o lote certo é PARIDAS."""
+    assert {m["lote"] for m in planilha["matrizes"]} == {"PARIDAS", "NOVILHAS", "DOADORAS"}
+    assert planilha["lotes"][0]["nome"] == "PARIDAS"
+    assert planilha["receptoras"][0]["lote"] == "PARIDAS"
+    assert len(_avisos(planilha, "PARIDAD")) == 1
