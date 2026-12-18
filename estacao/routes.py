@@ -14,6 +14,9 @@ from estacao.dados import ErroDados
 
 estacao_bp = Blueprint("estacao_bp", __name__)
 
+DIAS_MAXIMO = calculo.DIAS_MAXIMO
+TAMANHO_MAXIMO_PLANILHA = 15 * 1024 * 1024
+
 SEM_ESTACAO = "Nenhuma estação cadastrada. Importe a planilha ou crie a estação em Configurar."
 
 
@@ -518,6 +521,10 @@ def api_parametros(db, est):
             n = dados.numero(valor, rotulo)
             if tipo == "pct" and n is not None and n > 1:
                 raise ErroDados(f"{rotulo}: use um percentual entre 0 e 100.")
+            if tipo == "int" and n is not None:
+                if n != int(n) or n > DIAS_MAXIMO:
+                    raise ErroDados(f"{rotulo}: use um número inteiro de dias, até {DIAS_MAXIMO}.")
+                n = int(n)
             gravar = None if n is None else repr(n)
         if gravar is None:
             db.execute("DELETE FROM estacao_parametros WHERE estacao_id=? AND chave=?",
@@ -566,7 +573,10 @@ def api_importar(db, est):
         raise ErroDados("Selecione a planilha (.xlsx).")
     if not arquivo.filename.lower().endswith(".xlsx"):
         raise ErroDados("Envie a planilha no formato .xlsx.")
-    planilha = importador.ler_planilha(io.BytesIO(arquivo.read()))
+    conteudo = arquivo.read(TAMANHO_MAXIMO_PLANILHA + 1)
+    if len(conteudo) > TAMANHO_MAXIMO_PLANILHA:
+        raise ErroDados("Arquivo grande demais para uma planilha de estação (limite de 15 MB).")
+    planilha = importador.ler_planilha(io.BytesIO(conteudo))
     nome = dados.txt(request.form.get("nome")) or planilha["nome"]
     existente = None
     if nome:

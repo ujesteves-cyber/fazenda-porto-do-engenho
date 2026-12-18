@@ -335,3 +335,99 @@ def test_nova_estacao_vira_a_ativa(client, estacao):
     assert antiga["n_matrizes"] == 4
     client.post(f"/estacao/api/estacoes/{antiga['id']}/ativar")
     assert len(client.get("/estacao/api/iatf").json["matrizes"]) == 4
+
+
+# ── achados da revisão ──────────────────────────────────────────────
+
+def test_ficha_com_rodadas_parciais_nao_apaga_as_outras(client, estacao):
+    """A ficha só manda as rodadas que o usuário mexeu; as demais ficam como estão."""
+    mid = estacao[0]
+    base = {"brinco": "A1", "categoria": "MULTIPARA", "lote": "PARIDAD"}
+    client.post("/estacao/api/iatf/ia-em-massa", json={
+        "ids": [mid], "rodada": 1, "data_ia": "2026-10-30"})
+    client.post("/estacao/api/iatf/dg-em-massa", json={
+        "ids": [mid], "rodada": 1, "dg": "V", "data_dg": "2026-11-29"})
+    r = client.put(f"/estacao/api/matrizes/{mid}", json={
+        **base, "ias": {"2": {"data_ia": "2026-11-30", "touro": "TOURO B"}}})
+    assert r.status_code == 200, r.json
+    m = next(x for x in client.get("/estacao/api/iatf").json["matrizes"] if x["id"] == mid)
+    assert m["ias"]["1"]["dg"] == "V" and m["ias"]["2"]["touro"] == "TOURO B"
+
+    # sem a chave `ias` nada muda nas rodadas
+    assert client.put(f"/estacao/api/matrizes/{mid}", json=base).status_code == 200
+    m = next(x for x in client.get("/estacao/api/iatf").json["matrizes"] if x["id"] == mid)
+    assert set(m["ias"]) == {"1", "2"}
+
+
+@pytest.mark.parametrize("data", ["0026-10-30", "1026-10-30", "2206-10-30", "9999-12-31"])
+def test_data_com_ano_absurdo_e_recusada(client, estacao, data):
+    r = client.post("/estacao/api/iatf/ia-em-massa", json={
+        "ids": estacao[:1], "rodada": 1, "data_ia": data})
+    assert r.status_code == 400 and "ano" in r.json["erro"].lower()
+    assert client.get("/estacao/api/dashboard").status_code == 200
+
+
+@pytest.mark.parametrize("valor", ["nan", "inf", "-inf", "1e999"])
+def test_numero_nao_finito_e_recusado(client, estacao, valor):
+    r = client.post("/estacao/api/semen", json={"touro": "Touro Z", "preco_dose": valor})
+    assert r.status_code == 400
+    r = client.put("/estacao/api/parametros", json={"custo_dg": valor})
+    assert r.status_code == 400
+    assert client.get("/estacao/api/dashboard").status_code == 200
+
+
+def test_parametros_de_dias_tem_limite(client, estacao):
+    r = client.put("/estacao/api/parametros", json={"gestacao": "99999999"})
+    assert r.status_code == 400 and "Gestação" in r.json["erro"]
+    assert client.put("/estacao/api/parametros", json={"dias_dg": "2,5"}).status_code == 400
+    assert client.put("/estacao/api/parametros", json={"gestacao": "290"}).status_code == 200
+    client.post("/estacao/api/iatf/ia-em-massa", json={
+        "ids": estacao[:1], "rodada": 1, "data_ia": "2026-10-30"})
+    assert client.get("/estacao/api/dashboard").status_code == 200
+
+
+def test_te_congelado_importado_sem_lote_pode_ser_editado(ambiente, estacao):
+    """TE congelado vindo da planilha não tem lote do estoque; editar não exige um."""
+    client, db_path = ambiente
+    rec = client.post("/estacao/api/receptoras", json={"brinco": "R1"}).json["id"]
+    eid = _sql(db_path, "SELECT id FROM estacoes")[0]["id"]
+    _sql(db_path, """INSERT INTO estacao_tes (estacao_id, data_te, receptora_id, tipo, doadora, touro)
+                     VALUES (?, '2026-12-10', ?, 'Congelado', '144/16', 'CIA LANDI')""", (eid, rec))
+    te = client.get("/estacao/api/te").json["tes"][0]
+    base = {"data_te": "2026-12-10", "receptora_id": rec, "tipo": "Congelado"}
+
+    r = client.put(f"/estacao/api/tes/{te['id']}", json={**base, "dg": "P"})
+    assert r.status_code == 200, r.json
+    te = client.get("/estacao/api/te").json["tes"][0]
+    assert (te["dg"], te["doadora"], te["touro"]) == ("P", "144/16", "CIA LANDI")
+    assert _sql(db_path, "SELECT id FROM embriao_movimento") == []
+
+    # ao escolher um lote, a baixa passa a existir
+    lote = client.post("/api/embrioes", json={
+        "doadora": "144/16", "touro": "cia landi", "tipo_semen": "Conv.", "qtd": 2}).json["id"]
+    r = client.put(f"/estacao/api/tes/{te['id']}", json={**base, "embriao_lote_id": lote})
+    assert r.status_code == 200, r.json
+    assert _sql(db_path, "SELECT qtd_atual FROM embriao_lote WHERE id=?", (lote,))[0]["qtd_atual"] == 1
+    # e TE nova continua exigindo o lote
+    assert client.post("/estacao/api/tes", json=base).status_code == 400
+
+
+def test_excluir_lote_de_embrioes_usado_em_te_avisa_em_vez_de_quebrar(ambiente, estacao):
+    client, db_path = ambiente
+    lote = client.post("/api/embrioes", json={
+        "doadora": "144/16", "touro": "cia landi", "tipo_semen": "Conv.", "qtd": 2}).json["id"]
+    rec = client.post("/estacao/api/receptoras", json={"brinco": "R1"}).json["id"]
+    assert client.post("/estacao/api/tes", json={
+        "data_te": "2026-12-10", "receptora_id": rec, "tipo": "Congelado",
+        "embriao_lote_id": lote}).status_code == 200
+    r = client.delete(f"/api/embrioes/{lote}")
+    assert r.status_code == 409 and "Estação" in r.get_json()["erro"]
+    assert len(_sql(db_path, "SELECT id FROM embriao_lote")) == 1
+
+
+def test_importacao_recusa_arquivo_grande_demais(client, monkeypatch):
+    from estacao import routes
+    monkeypatch.setattr(routes, "TAMANHO_MAXIMO_PLANILHA", 10)
+    r = client.post("/estacao/api/importar", data={
+        "arquivo": (io.BytesIO(b"x" * 11), "estacao.xlsx")}, content_type="multipart/form-data")
+    assert r.status_code == 400 and "grande" in r.json["erro"]

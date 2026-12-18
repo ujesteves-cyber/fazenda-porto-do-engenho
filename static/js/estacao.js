@@ -25,6 +25,9 @@ const EST = {
 
     /* Executa uma gravação mostrando o erro do servidor, se houver. */
     async tentar(fn, sucesso) {
+        if (EST.gravando) return null;      // duplo clique: a primeira gravação ainda está indo
+        EST.gravando = true;
+        document.body.classList.add('est-gravando');
         try {
             const r = await fn();
             if (sucesso) EST.aviso(sucesso);
@@ -32,6 +35,9 @@ const EST = {
         } catch (e) {
             EST.aviso(e.message, true);
             return null;
+        } finally {
+            EST.gravando = false;
+            document.body.classList.remove('est-gravando');
         }
     },
 
@@ -85,8 +91,11 @@ const EST = {
     },
     /* Número digitado à brasileira ("1.234,56") → "1234.56"; e o caminho de volta para o campo */
     dec(v) {
-        v = String(v === null || v === undefined ? '' : v).trim();
-        return v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v;
+        v = String(v === null || v === undefined ? '' : v).replace(/\s/g, '');
+        if (v.includes(',')) return v.replace(/\./g, '').replace(',', '.');
+        // "1.500" sem vírgula é milhar (mil e quinhentos), não um e meio
+        if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(v)) return v.replace(/\./g, '');
+        return v;
     },
     campo(n) {
         return (n === null || n === undefined || n === '') ? '' : String(n).replace('.', ',');

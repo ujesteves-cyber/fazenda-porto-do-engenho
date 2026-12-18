@@ -3624,7 +3624,12 @@ def api_embrioes_editar(lote_id):
 @api_master_required
 def api_embrioes_excluir(lote_id):
     db = get_db()
-    cur = db.execute("DELETE FROM embriao_lote WHERE id=?", (lote_id,))
+    try:
+        cur = db.execute("DELETE FROM embriao_lote WHERE id=?", (lote_id,))
+    except sqlite3.IntegrityError:
+        db.rollback()
+        return jsonify({'erro': 'Este lote foi usado em uma transferência de embrião (TE) da '
+                                'Estação de Monta. Exclua ou edite a TE antes.'}), 409
     db.commit()
     if cur.rowcount == 0:
         return jsonify({'erro': 'Lote não encontrado'}), 404

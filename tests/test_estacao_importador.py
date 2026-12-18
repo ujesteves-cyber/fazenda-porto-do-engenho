@@ -116,3 +116,83 @@ def test_arquivo_invalido(tmp_path):
     ruim.write_bytes(b"nao e planilha")
     with pytest.raises(ErroDados):
         importador.ler_planilha(ruim)
+
+
+# ── achados da revisão ──────────────────────────────────────────────
+
+def _com_ajuste(tmp_path, ajuste):
+    return importador.ler_planilha(planilha_minima(tmp_path / "ajustada.xlsx", ajuste))
+
+
+def test_celula_de_data_em_coluna_numerica_nao_derruba_a_importacao(tmp_path):
+    from datetime import datetime
+
+    def ajuste(wb):
+        wb["IATF"].cell(row=5, column=12, value=datetime(2026, 10, 30))      # ECC no D0
+        wb["Protocolo"].cell(row=3, column=5, value=datetime(2026, 10, 30))  # preço
+        wb["Lançamentos"].cell(row=3, column=7, value=datetime(2026, 10, 30))  # quantidade
+
+    p = _com_ajuste(tmp_path, ajuste)
+    assert p["matrizes"][0]["ecc_d0"] is None
+    assert p["protocolo"][0]["preco_emb"] is None
+    assert p["lancamentos"][0]["quantidade"] is None and p["lancamentos"][0]["total"] == 5500
+
+
+def test_data_em_texto_iso_e_ano_absurdo(tmp_path):
+    def ajuste(wb):
+        ws = wb["IATF"]
+        ws.cell(row=5, column=3, value="2012-03-15")   # nascimento em texto ISO
+        ws.cell(row=6, column=3, value="15/03/0012")   # ano 12
+        ws.cell(row=7, column=11, value="01/08/3026")  # parto no ano 3026
+
+    p = _com_ajuste(tmp_path, ajuste)
+    por_brinco = {m["brinco"]: m for m in p["matrizes"]}
+    assert por_brinco["A001"]["data_nasc"] == "2012-03-15"
+    assert por_brinco["A002"]["data_nasc"] is None
+    assert por_brinco["A003"]["data_parto"] is None
+    assert len(_avisos(p, "não é uma data")) == 2
+
+
+def test_sessao_de_aspiracao_repetida_e_ignorada_com_aviso(tmp_path, db):
+    from datetime import datetime
+
+    def ajuste(wb):
+        wb["TE Aspirações"].append(
+            ["OPU-001", datetime(2026, 12, 12), "D001", None, "TOURO B", None, None, "FIVET", 9, 9, 9])
+
+    p = _com_ajuste(tmp_path, ajuste)
+    assert [a["sessao"] for a in p["aspiracoes"]] == ["OPU-001"]
+    assert p["aspiracoes"][0]["embrioes"] == 6
+    assert len(_avisos(p, "Sessão repetida")) == 1
+    importador.gravar(db, p)            # não estoura a chave única
+    assert db.execute("SELECT COUNT(*) FROM estacao_aspiracoes").fetchone()[0] == 1
+
+
+def test_lancamento_sem_categoria_nao_entra_em_frete_e_outros(tmp_path):
+    def ajuste(wb):
+        ws = wb["Lançamentos"]
+        ws.append([None, None, None, None, None, None, None, None, 8500, None])   # linha de total
+        ws.append([None, "Brindes", "Geral", "BONÉS", None, None, 1, 100, 100, None])
+
+    p = _com_ajuste(tmp_path, ajuste)
+    assert [l["total"] for l in p["lancamentos"]] == [5500, 3000, 100]
+    assert p["lancamentos"][2]["categoria"] == "Brindes"      # aparece como "fora das categorias"
+    assert len(_avisos(p, "sem categoria")) == 1
+    assert len(_avisos(p, "\"Brindes\"")) == 1
+
+
+def test_te_congelado_importado_avisa_que_nao_deu_baixa_e_sexagem_vira_m_ou_f(tmp_path):
+    from datetime import datetime
+
+    def ajuste(wb):
+        ws = wb["TE Transferências"]
+        ws.append([datetime(2026, 12, 19), "R001", None, "144/16", None, "CIA LANDI",
+                   "Congelado", "1", "Bom", None, "fêmea"])
+        ws.cell(row=3, column=11, value="Macho")
+
+    p = _com_ajuste(tmp_path, ajuste)
+    assert [t["tipo"] for t in p["tes"]] == ["Fresco", "Congelado"]
+    assert [t["sexagem"] for t in p["tes"]] == ["M", "F"]
+    assert (p["tes"][1]["doadora"], p["tes"][1]["touro"]) == ("144/16", "CIA LANDI")
+    aviso = _avisos(p, "sem baixa")
+    assert len(aviso) == 1 and aviso[0]["msg"].startswith("1 TE")

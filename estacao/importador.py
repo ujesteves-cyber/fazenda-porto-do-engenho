@@ -5,6 +5,7 @@ o que foi interpretado ou parece errado; `gravar` substitui a estação no
 banco. Só os campos digitados são lidos — tudo que é fórmula na planilha
 é recalculado pelo app.
 """
+import math
 import re
 import warnings
 from datetime import date, datetime
@@ -67,11 +68,14 @@ def _num(v):
     if isinstance(v, bool) or v is None:
         return None
     if isinstance(v, (int, float)):
-        return v
+        return v if math.isfinite(v) else None
+    if not isinstance(v, str):      # data ou hora digitada numa coluna de número
+        return None
     try:
-        return float(str(v).replace(".", "").replace(",", ".")) if "," in str(v) else float(v)
+        n = float(v.replace(".", "").replace(",", ".")) if "," in v else float(v)
     except ValueError:
         return None
+    return n if math.isfinite(n) else None
 
 
 def _data(v):
@@ -79,26 +83,34 @@ def _data(v):
     if v is None or v == "":
         return None, False, False
     if isinstance(v, datetime):
-        return v.date().isoformat(), False, False
+        v = v.date()
     if isinstance(v, date):
+        if not calculo.ano_plausivel(v):
+            return None, False, True
         return v.isoformat(), False, False
     s = str(v).strip()
     if not s:
         return None, False, False
     digitos = re.sub(r"\D", "", s)
+    iso = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?", s)
     m = re.fullmatch(r"(\d{1,2})\D+(\d{1,2})\D+(\d{2,4})", s)
     try:
-        if m:
+        if iso:
+            ano, mes, dia = int(iso.group(1)), int(iso.group(2)), int(iso.group(3))
+        elif m:
             dia, mes, ano = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            if len(m.group(3)) == 2:
+                ano += 2000
         elif len(digitos) == 8:
             dia, mes, ano = int(digitos[:2]), int(digitos[2:4]), int(digitos[4:])
         else:
             return None, False, True
-        if ano < 100:
-            ano += 2000
-        return date(ano, mes, dia).isoformat(), True, False
+        d = date(ano, mes, dia)
     except ValueError:
         return None, False, True
+    if not calculo.ano_plausivel(d):
+        return None, False, True
+    return d.isoformat(), True, False
 
 
 def _linhas(ws, coluna_chave, rotulo):
@@ -128,7 +140,8 @@ class _Leitor:
     def data(self, v, aba, ref, campo):
         valor, de_texto, ilegivel = _data(v)
         if ilegivel:
-            self.aviso(aba, ref, f"{campo}: \"{v}\" não é uma data e foi ignorada.")
+            mostrado = v.strftime("%d/%m/%Y") if isinstance(v, (date, datetime)) else v
+            self.aviso(aba, ref, f"{campo}: \"{mostrado}\" não é uma data válida e foi ignorada.")
         elif de_texto:
             d = calculo.para_data(valor)
             self.aviso(aba, ref, f"{campo}: \"{v}\" estava como texto e foi lida como "
@@ -308,15 +321,18 @@ def _ler_lancamentos(lt):
         qtd, unit, total = _num(_col(l, 6)), _num(_col(l, 7)), _num(_col(l, 8))
         if total is None and qtd is not None and unit is not None:
             total = qtd * unit
-        if not categoria and not total:
-            continue
         ref = f"linha {n_linha}"
+        if not categoria:
+            if total:     # linha de total ou nota incompleta: não dá para saber onde lançar
+                lt.aviso("Lançamentos", ref, f"Linha de R$ {total:,.2f} sem categoria: ignorada. "
+                                             "Se for uma nota, lance no app.")
+            continue
         if categoria not in calculo.CATEGORIAS_CUSTO:
             lt.aviso("Lançamentos", ref, f"Categoria \"{categoria}\" não está na lista; "
                                          "o valor não entra em nenhuma categoria de custo.")
         out.append({
             "data": lt.data(_col(l, 0), "Lançamentos", ref, "Data"),
-            "categoria": categoria or "Frete e outros",
+            "categoria": categoria,
             "etapa": _txt(_col(l, 2)), "descricao": _txt(_col(l, 3)),
             "fornecedor": _txt(_col(l, 4)), "nota": _txt(_col(l, 5)),
             "quantidade": qtd, "valor_unit": unit, "total": total or 0,
@@ -348,13 +364,18 @@ def _ler_receptoras(lt):
 
 def _ler_aspiracoes(lt):
     ws = lt.aba("TE Aspirações")
-    out = []
+    out, vistas = [], set()
     if ws is None:
         return out
-    for _n, l in _linhas(ws, 0, "Sessão"):
+    for n_linha, l in _linhas(ws, 0, "Sessão"):
         sessao, doadora = _txt(_col(l, 0)), _txt(_col(l, 2))
         if not sessao or not doadora:
             continue
+        if sessao in vistas:
+            lt.aviso("TE Aspirações", sessao, f"Sessão repetida na linha {n_linha}; "
+                                              "só a primeira foi importada.")
+            continue
+        vistas.add(sessao)
 
         def inteiro(i):
             n = _num(_col(l, i))
@@ -380,6 +401,7 @@ def _ler_tes(lt, receptoras, aspiracoes):
         return out
     brincos = {calculo.norm(r["brinco"]) for r in receptoras}
     sessoes = {a["sessao"]: a for a in aspiracoes}
+    congelados = 0
     for n_linha, l in _linhas(ws, 0, "Data da TE"):
         ref = f"linha {n_linha}"
         receptora = _txt(_col(l, 1))
@@ -395,16 +417,24 @@ def _ler_tes(lt, receptoras, aspiracoes):
         touros = [t for t in ((asp or {}).get("touro1"), (asp or {}).get("touro2"),
                               (asp or {}).get("touro3")) if t]
         touro = _maiusc(_col(l, 4)) or (touros[0] if len(touros) == 1 else None)
+        touro = touro or _maiusc(_col(l, 5))
         dg = (_txt(_col(l, 9)) or "").upper() or None
+        sexagem = (_txt(_col(l, 10)) or "").upper()[:1]
+        tipo = "Congelado" if (_txt(_col(l, 6)) or "").lower().startswith("cong") else "Fresco"
+        congelados += tipo == "Congelado"
         out.append({
             "data_te": data_te, "receptora": receptora, "sessao": sessao if asp else None,
-            "tipo": "Congelado" if (_txt(_col(l, 6)) or "").lower().startswith("cong") else "Fresco",
-            "doadora": (asp or {}).get("doadora"), "touro": touro,
+            "tipo": tipo,
+            "doadora": (asp or {}).get("doadora") or _txt(_col(l, 3)), "touro": touro,
             "grau": _txt(_col(l, 7)), "cl": _txt(_col(l, 8)),
             "dg": dg if dg in ("P", "V") else None,
-            "sexagem": (_txt(_col(l, 10)) or "").upper() or None,
+            "sexagem": sexagem if sexagem in ("M", "F") else None,
             "perda": 1 if (_txt(_col(l, 11)) or "").upper() == "S" else 0,
         })
+    if congelados:
+        lt.aviso("TE Transferências", "congelados",
+                 f"{congelados} TE(s) de embrião congelado importada(s) sem baixa no Estoque de "
+                 "Embriões. Para dar baixa, edite a TE no app e escolha o lote.")
     return out
 
 

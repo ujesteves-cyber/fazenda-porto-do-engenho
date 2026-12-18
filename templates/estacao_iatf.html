@@ -354,6 +354,17 @@ function linhasIa(m) {
             <td><input type="date" data-campo="data_dg" value="${v('data_dg')}" aria-label="Data do DG R${r}"></td></tr>`;
     }).join('');
 }
+/* Rodadas como estão na ficha: { '1': {data_ia, touro, ...}, ... } */
+function lerIas() {
+    const ias = {};
+    document.querySelectorAll('#tIas tr').forEach(tr => {
+        const ia = {};
+        tr.querySelectorAll('[data-campo]').forEach(el => { ia[el.dataset.campo] = el.value.trim(); });
+        ias[tr.dataset.ia] = ia;
+    });
+    return ias;
+}
+let iasAoAbrir = {};
 function abrirMatriz(id) {
     editando = id ? MATRIZES.find(m => m.id === id) : null;
     const f = document.getElementById('fMatriz');
@@ -366,17 +377,19 @@ function abrirMatriz(id) {
           + `${editando.dpp !== null ? ' · DPP na R1: ' + editando.dpp + ' dias' : ''}`
         : 'Cadastre a fêmea e, se já houver, as IAs.';
     document.getElementById('btnExcluirMatriz').hidden = !(editando && MASTER);
+    iasAoAbrir = lerIas();
     EST.abrir('mMatriz');
 }
 async function salvarMatriz(ev) {
     ev.preventDefault();
     const d = EST.ler(ev.target);
+    // Só vão as rodadas alteradas nesta ficha: as demais ficam como estão no servidor,
+    // mesmo que alguém tenha lançado IA ou DG em massa enquanto a ficha estava aberta.
     d.ias = {};
-    document.querySelectorAll('#tIas tr').forEach(tr => {
-        const ia = {};
-        tr.querySelectorAll('[data-campo]').forEach(el => { ia[el.dataset.campo] = el.value.trim(); });
+    Object.entries(lerIas()).forEach(([rodada, ia]) => {
+        if (JSON.stringify(ia) === JSON.stringify(iasAoAbrir[rodada])) return;
         if (ia.dg && !ia.data_dg) ia.data_dg = EST.hoje();
-        d.ias[tr.dataset.ia] = ia;
+        d.ias[rodada] = ia;
     });
     const ok = await EST.tentar(
         () => editando ? EST.put(`/matrizes/${editando.id}`, d) : EST.post('/matrizes', d),
